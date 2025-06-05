@@ -1,18 +1,32 @@
-#pragma once
+﻿#pragma once
 #include "pch.h"
 #include "framework.h"
+
+#pragma pack(push) // 保存对齐状态
+#pragma pack(1) //强制1字节对齐（无填充)
 
 class CPacket {
 public:
 	CPacket():sHead(0), nLength(0), sCmd(0), sSum(0) {}
-	CPacket(const CPacket& pack) {
+	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {//打包
+		sHead = 0xFEFF;
+		nLength = nSize + 4; // 
+		sCmd = nCmd;
+		strData.resize(nSize);
+		memcpy((void*)strData.c_str(),pData,nSize);
+		sSum = 0;
+		for (size_t j = 0; j < strData.size(); j++) {
+			sSum += BYTE(strData[j] ) & 0xFF;
+		}
+	}
+	CPacket(const CPacket& pack) {//拷贝构造函数
 		sHead = pack.sHead;
 		nLength = pack.nLength;
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
 	}
-	CPacket(const BYTE* pData, size_t& nSize) {
+	CPacket(const BYTE* pData, size_t& nSize) {//解包 为什么用BYTE
 		size_t i = 0;
 		for (; i < nSize;i++) {
 			if (*(WORD*)(pData + i) == 0xFEFF) {
@@ -20,12 +34,12 @@ public:
 				i += 2;
 			}
 		}
-		if (i + 4 + 2 + 2 > nSize) {//�����ݿ��ܲ�ȫ,���߰�ͷδ��ȫ�����յ�
+		if (i + 4 + 2 + 2 > nSize) {//包数据可能不全,或者包头未能全部接收到
 			nSize = 0;//?
 			return;
 		}
-		nLength = *(DWORD*)(pData + i);
-		if (nLength + i > nSize) { //��δ��ȫ���յ�,�ͷ���,����ʧ��
+		nLength = *(DWORD*)(pData + i); i += 4;
+		if (nLength + i > nSize) { //接收到的包不全,解析失败,返回
 			nSize = 0;
 			return;
 		}
@@ -37,18 +51,18 @@ public:
 		}
 		sSum = *(WORD*)(pData + i); i += 2;
 		WORD sum{};
-		for (int j = 0; j < strData.size(); j++) {
-			sum += BYTE(strData[i]) & 0xFF;
+		for (size_t j = 0; j < strData.size(); j++) {
+			sum += BYTE(strData[j]) & 0xFF;//BYTE()是调用 BYTE 的构造函数
 		}
 		if (sum == sSum) {
 			nSize = nLength;//head2 length4 data...
 			return;
 		}
-		nSize = 0;
+		nSize = 0;//表示没有解析到
 	}
 	~CPacket() {
 	}
-	CPacket& operator=(const CPacket& pack) {
+	CPacket& operator=(const CPacket& pack) {//重载=运算符
 		if (this != &pack) {
 			sHead = pack.sHead;
 			nLength = pack.nLength;
@@ -58,13 +72,28 @@ public:
 		}
 		return*this;
 	}
+	int size() {//包数据的大小
+		return nLength + 6;
+	}
+	const char* Data() {
+		strOut.resize(nLength + 6);
+		BYTE* pData = (BYTE*)strOut.c_str();
+		*(WORD*)pData = sHead; pData += 2;
+		*(DWORD*)(pData) = nLength; pData += 4;
+		*(WORD*)pData = sCmd; pData += 2;
+		memcpy(pData, strData.c_str(), strData.size()); pData += strData.size();
+		*(WORD*)pData = sSum;
+		return strOut.c_str();
+	}
 public:
-	WORD sHead;//�̶�λ0xFEFF   2
-	DWORD nLength;//������(�ӿ������ʼ,����У�����)   4
-	WORD sCmd;//��������  2
-	std::string strData;//������  nLength
-	WORD sSum;//��У��  2
+	WORD sHead;//固定位0xFEFF   2
+	DWORD nLength;//包长度(从控制命令开始,到和校验结束)   4 + nLength
+	WORD sCmd;//控制命令  2 最大2^16-1=65535
+	std::string strData;//包数据
+	WORD sSum;//和校验  2
+	std::string strOut;//整个包的数据
 };
+#pragma pack(pop)
 
 class CServerSocket {
 public:
@@ -76,14 +105,13 @@ public:
 		return m_instance;
 	}
 	bool InitSocket() {
-		
 		if (m_sock == -1)return false;
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0 ,sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
 		serv_adr.sin_addr.s_addr = INADDR_ANY;
 		serv_adr.sin_port = htons(9527);
-		//��
+		//绑定
 		if (bind(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr)) == -1) {
 			return false;
 		}
@@ -107,16 +135,17 @@ public:
 		//char buffer[1024]="";
 		char* buffer = new char[BUFFER_SIZE];
 		memset(buffer, 0, BUFFER_SIZE);
-		size_t index = 0;
+		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
 		while (true) {
 			size_t len = recv(m_client, buffer + index, BUFFER_SIZE - index, 0);
 			if (len <= 0) {
 				return -1;
 			}
-			index += len;
+			index += len;// 更新总未处理数据长度
+			len = index;
 			m_packet = CPacket((BYTE*)buffer, len);
 			if (len > 0) {
-				memmove(buffer, buffer + len, BUFFER_SIZE - len);
+				memmove(buffer, buffer + len, BUFFER_SIZE - len);//将后面解析到的有用数据移动到前面(删除废数据,如果有的话)*dest**​：目标内存地址（拷贝到哪）。​** src** ​：源内存地址（从哪拷贝）。​** count** ​：要拷贝的字节数。
 				index -= len;
 				return m_packet.sCmd;
 			}
@@ -127,6 +156,10 @@ public:
 	bool Send(const char* pData, size_t nSize) {
 		if (m_client == -1) return false;
 		return send(m_client, pData, nSize, 0) > 0;
+	}
+	bool Send(CPacket& pack) {
+		if (m_client == -1) return false;
+		return send(m_client, pack.Data(), pack.size(), 0) > 0;
 	}
 private:
 	SOCKET m_client;
@@ -140,7 +173,7 @@ private:
 	CServerSocket(){
 		m_client = INVALID_SOCKET;
 		if (InitSockEnv()==FALSE) {
-			MessageBox(NULL, _T("�޷���ʼ���׽��ֻ���,������������"), _T("��ʼ������!"),MB_OK|MB_ICONERROR);
+			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"),MB_OK|MB_ICONERROR);
 			exit(0);
 		}
 		m_sock = socket(PF_INET, SOCK_STREAM, 0);

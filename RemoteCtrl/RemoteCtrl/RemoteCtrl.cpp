@@ -5,6 +5,7 @@
 #include "framework.h"
 #include "RemoteCtrl.h"
 #include "ServerSocket.h"
+#include <direct.h>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -17,8 +18,35 @@
 // 唯一的应用程序对象
 
 CWinApp theApp;
-  
+
 using namespace std;
+void Dump(BYTE* pData, size_t nSize) {
+    std::string strOut;
+    for (size_t i = 0; i < nSize; i++) {
+        char buf[8] = "";
+        if (i > 0 && i % 16 == 0) strOut += "\n";//每隔16个字符加换行符
+        snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);//将pData输出到buffer,按格式化%02X=2位大写十六进制，补零，加空格
+        strOut += buf;
+    }
+    strOut += "\n";
+    OutputDebugStringA(strOut.c_str());//Windows API 提供的调试输出函数，用于在 ​调试器​（如 Visual Studio 的“输出窗口”）或 ​调试工具​（如 DebugView）中打印字符串信息
+}
+
+int MakeDriverInfo() {//1==>A 2==>B 3==>C... 26==>Z
+    std::string result;
+    for (int i = 1; i <= 26; i++) {
+        if (_chdrive(i) == 0) {//_chdrive()改变change当前驱动器,失败返回0,成功说明驱动存在
+            if (result.size() > 0)
+                result += ',';
+            result += 'A' + i - 1;
+        }
+    }
+	OutputDebugStringA(result.c_str());
+    CPacket pack(1, (BYTE*)result.c_str(), result.size());//打包
+    Dump((BYTE*)pack.Data(),pack.size());
+    //CServerSocket::getInstance()->Send(pack);
+    return 0;
+}
 
 int main()
 {
@@ -39,25 +67,31 @@ int main()
         {//1 进度的可控性 2 对接的方便性 3 可行性评估,提早暴露风险
             // TODO: socket \ bind \ listen \ accept \ read \ write \ close
             // 套接字初始化
-            CServerSocket* pserver = CServerSocket::getInstance();
-            int count = 0;
-			if (pserver->InitSocket() == false) {
-				MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态!"), _T("网络初始化失败"), MB_OK | MB_ICONERROR);
-				exit(0);
-			}
-            while (pserver != NULL) {
-				if (pserver->AcceptClient() == false) {
-					if (count >= 3) {
-						MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
-						exit(0);
-					}
-					MessageBox(NULL, _T("无法正常接入用户,自动重试"), _T("接入用户失败"), MB_OK | MB_ICONERROR);
-					count++;
-				}
-                int ret = pserver->DealCommand();
-                //TODO:
-            }
+   //         CServerSocket* pserver = CServerSocket::getInstance();
+   //         int count = 0;
+			//if (pserver->InitSocket() == false) {
+			//	MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态!"), _T("网络初始化失败"), MB_OK | MB_ICONERROR);
+			//	exit(0);
+			//}
+   //         while (pserver != NULL) {
+			//	if (pserver->AcceptClient() == false) {
+			//		if (count >= 3) {
+			//			MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
+			//			exit(0);
+			//		}
+			//		MessageBox(NULL, _T("无法正常接入用户,自动重试"), _T("接入用户失败"), MB_OK | MB_ICONERROR);
+			//		count++;
+			//	}
+   //             int ret = pserver->DealCommand();
+   //             //TODO:
+   //         }
             //全局的静态变量
+            int nCmd = 1;
+            switch (nCmd) {
+            case 1://查看磁盘分区
+                MakeDriverInfo();
+                break;
+            }
         }
     }
     else
