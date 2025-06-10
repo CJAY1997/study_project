@@ -64,6 +64,7 @@ typedef struct file_info{
     char szFileName[256];//文件名
     
 }FILEINFO,*PFILEINFO;
+
 int MakeDirectoryInfo() {
     std::string strPath;
     //std::list<FILEINFO> lstFileInfos;
@@ -104,6 +105,45 @@ int MakeDirectoryInfo() {
 	CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
 	CServerSocket::getInstance()->Send(pack);
     return 0;
+}
+
+int RunFile() {
+	std::string strPath;
+    CServerSocket::getInstance()->GetFilePath(strPath);
+    ShellExecuteA(NULL, NULL, strPath.c_str(), NULL,NULL,SW_SHOWNORMAL);//Windows API 中的一个关键函数，用于 ​执行外部程序、打开文件/文件夹或访问 URL (相当于双击了图标)
+	CPacket pack(3, NULL, 0);
+	CServerSocket::getInstance()->Send(pack);
+    return 0;
+}
+//#pragma warning(disable:4996)  /fopen sprintf strcpy strstr 会在Linux下报这个警告
+int DownloadFile() {
+	std::string strPath;
+	CServerSocket::getInstance()->GetFilePath(strPath);
+    long long data{};
+    FILE* pFile = NULL;
+    errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");//1.使用fopen的话.属性-C/C++预处理器加上_CRT_SECURE宏 2.#pragma warning(disable:4996)
+    if (err != 0 || pFile == NULL) {//打开文件失败则发送空
+		CPacket pack(4, (BYTE*)&data, 8);
+		CServerSocket::getInstance()->Send(pack);
+        return -1;
+    }
+    if (pFile != NULL) {
+		fseek(pFile, 0, SEEK_END);//fseek 函数用于移动文件指针的位置
+		data = _ftelli64(pFile);//_ftelli64 函数用于获取当前文件指针的位置，返回值为当前指针到文件开头的字节数。
+		CPacket head(4, (BYTE*)&data, 8);
+		fseek(pFile, 0, SEEK_SET);// 重置文件指针到开头
+		char buffer[1024]{};
+		size_t rlen{};
+		do {
+			rlen = fread(buffer, 1, 1024, pFile);//返回成功读取的数据项数量
+			CPacket pack(4, (BYTE*)buffer, rlen);
+			CServerSocket::getInstance()->Send(pack);
+		} while (rlen >= 1024);
+        fclose(pFile);
+    }
+	CPacket pack(4, NULL, 0);//收到空代表结尾
+	CServerSocket::getInstance()->Send(pack);
+	return 0;
 }
 
 int main()
@@ -151,6 +191,12 @@ int main()
                 break;
             case2://查看指定目录下的文件
 				MakeDirectoryInfo();
+				break;
+			case3://打开文件
+                RunFile();
+				break;
+			case4://下载文件
+                DownloadFile();
 				break;
             }
         }
