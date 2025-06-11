@@ -6,6 +6,7 @@
 #include "RemoteCtrl.h"
 #include "ServerSocket.h"
 #include <direct.h>
+#include <atlimage.h> //CImage
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -147,7 +148,7 @@ int DownloadFile() {
 }
 
 int MouseEvent(){
-    MOUSEEV mouse;//用枚举优化
+    MOUSEEV mouse;//可以用枚举优化
     if (CServerSocket::getInstance()->GetMouseEvent(mouse)) {
         DWORD nFlags = 0;
         switch (mouse.nButton) {//为什么用1248,因为二进制代表第1234个比特位
@@ -235,6 +236,47 @@ int MouseEvent(){
     return 0;
 }
 
+int SendScreen() {
+    CImage screen;//适合Windows GDI global device interface全局设备接口
+    HDC hScreen=::GetDC(NULL);//设备上下文:如显示器(设备)和显示器所有的设置(上下文)
+    int nBitPerPixel = GetDeviceCaps(hScreen, BITSPIXEL);//获取设备的属性(设备,属性) //24位也叫真色彩 ARGB8888 32bit / RGB888 24bit / RGB565 /RGB444
+    int nWidth = GetDeviceCaps(hScreen, HORZRES);
+    int nHeight = GetDeviceCaps(hScreen, VERTRES);
+    screen.Create(nWidth, nHeight, nBitPerPixel);
+    BitBlt(screen.GetDC(),0,0,1920,1080,hScreen,0,0,SRCCOPY);
+    ReleaseDC(NULL, hScreen);
+    HGLOBAL hMem=GlobalAlloc(GMEM_MOVEABLE, 0);
+    if (hMem == NULL)return -1;
+    IStream* pStream = NULL;
+    HRESULT ret=CreateStreamOnHGlobal(hMem, TRUE, &pStream);
+    
+    if (ret == S_OK) {
+        screen.Save(pStream, Gdiplus::ImageFormatPNG);
+        LARGE_INTEGER bg = {0};
+        pStream->Seek(bg,STREAM_SEEK_SET,NULL);
+        PBYTE pData=(PBYTE)GlobalLock(hMem);
+        SIZE_T nSize = GlobalSize(hMem);
+        CPacket pack(6, pData, nSize);
+        CServerSocket::getInstance()->Send(pack);
+        GlobalUnlock(hMem);
+    }
+
+	//screen.Save(_T("test2025.png"), Gdiplus::ImageFormatPNG);
+  //  DWORD tick = GetTickCount64();//获取当前时间的滴答数（毫秒）
+  //    for (int i = 0; i < 10; i++) {
+		//DWORD tick = GetTickCount64();//获取当前时间的滴答数（毫秒）
+		//screen.Save(_T("test2025.png"), Gdiplus::ImageFormatPNG);
+		//TRACE("png %d\r\n", GetTickCount64() - tick);
+		//tick = GetTickCount64();
+		//screen.Save(_T("test2025.jpg"), Gdiplus::ImageFormatJPEG);
+		//TRACE("jpg %d\r\n", GetTickCount64() - tick);
+  //  }
+    pStream->Release();
+    GlobalFree(hMem);
+    screen.ReleaseDC();
+    return 0;
+}
+
 int main()
 {
     int nRetCode = 0;
@@ -273,7 +315,7 @@ int main()
    //             //TODO:
    //         }
             //全局的静态变量
-            int nCmd = 1;
+            int nCmd = 6;
             switch (nCmd) {
             case 1://查看磁盘分区
                 MakeDriverInfo();
@@ -290,6 +332,10 @@ int main()
 			case 5://鼠标操作
 				MouseEvent();
 				break;
+            case 6://发送屏幕内容-->发送屏幕的截图
+                SendScreen();
+                break;
+
             }
         }
     }
