@@ -277,6 +277,14 @@ int SendScreen() {
     return 0;
 }
 
+int LockMachine() {
+    return 0;
+}
+
+int UnlockMachine() {
+    return 0;
+}
+
 int main()
 {
     int nRetCode = 0;
@@ -335,7 +343,12 @@ int main()
             case 6://发送屏幕内容-->发送屏幕的截图
                 SendScreen();
                 break;
-
+            case 7:
+                LockMachine();
+                break;
+            case 8:
+				UnlockMachine();
+				break;
             }
         }
     }
