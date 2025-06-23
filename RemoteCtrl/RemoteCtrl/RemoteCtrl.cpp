@@ -276,12 +276,71 @@ int SendScreen() {
     screen.ReleaseDC();
     return 0;
 }
+#include "LockInfoDialog.h"
+CLockInfoDialog dlg;
+unsigned threadID{};
 
-int LockMachine() {
+unsigned _stdcall threadLockDlg(void* arg) {
+    TRACE("%S(%d):%d\r\n", __FUNCTION__,__LINE__,GetCurrentThreadId());
+	dlg.Create(IDD_DIALOG_INFO, NULL);
+	dlg.ShowWindow(SW_SHOW);
+	//遮蔽后台窗口
+	CRect rect;//四个值为左、上、右、下坐标
+	rect.left = 0;
+	rect.top = 0;
+	rect.right = GetSystemMetrics(SM_CXFULLSCREEN);
+	rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);
+	rect.bottom *= 1.03;
+	TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
+	dlg.MoveWindow(rect);
+	//窗口置顶
+	//dlg.SetWindowPos(&dlg.wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+	//限制鼠标功能
+	ShowCursor(false); // 光标显示
+    //隐藏 Windows 系统托盘（任务栏）窗口
+	::ShowWindow(::FindWindow(_T("Shell_trayWnd"), NULL), SW_HIDE);
+	//dlg.GetWindowRect(rect); // 将对话框的当前位置和大小填充到 rect 对象中
+	rect.left = 0;
+	rect.top = 0;
+	rect.right = 1;
+	rect.bottom = 1;
+	ClipCursor(rect); // 限制鼠标活动范围
+	MSG msg;
+	while (GetMessage(&msg, NULL, 0, 0)) {//函数从 消息队列 中检索消息。如果有消息，返回值为非零；如果消息队列为空，返回零。 
+		TranslateMessage(&msg);//用于处理键盘输入。
+		DispatchMessage(&msg);//将消息发送到窗口过程以进行处理。
+		if (msg.message == WM_KEYDOWN) {
+			TRACE("msg:%08X wparam:%08x lparam:%08X\r\n", msg.message, msg.wParam, msg.lParam);
+			//if (msg.wParam == 'Q' || msg.wParam == 'q')
+			if (msg.wParam == 0x1b) {//按下esc退出 a(0x41)
+				break;
+			}
+		}
+	}
+    ShowCursor(true);
+    ::ShowWindow(::FindWindow(_T("Shell_trayWnd"), NULL), SW_SHOW);
+	dlg.DestroyWindow();
+    _endthreadex(0);
+    return 0;
+}
+
+int LockMachine() {//模态 (Modal)模态窗口是一个对话框，它在打开时阻止用户与其他窗口交互。非模态相反
+    if ((dlg.m_hWnd == NULL)||(dlg.m_hWnd==INVALID_HANDLE_VALUE)) {
+        //_beginthread(threadLockDlg, 0, NULL);
+        _beginthreadex(NULL, 0, threadLockDlg, NULL, 0, &threadID);
+        TRACE("threadID=%d\r\n",threadID);
+    }
+	CPacket pack(7, NULL, 0);
+	CServerSocket::getInstance()->Send(pack);
     return 0;
 }
 
 int UnlockMachine() {
+    //dlg.SendMessage(WM_KEYDOWN, 0x41, 0x001E0001);
+    //::SendMessage(dlg.m_hWnd, WM_KEYDOWN, 0x41, 0x001E0001);
+    PostThreadMessage(threadID, WM_KEYDOWN, 0x41, 0x001E0001);//向指定线程发送消息
+	CPacket pack(7, NULL, 0);
+	CServerSocket::getInstance()->Send(pack);
     return 0;
 }
 
@@ -323,7 +382,7 @@ int main()
    //             //TODO:
    //         }
             //全局的静态变量
-            int nCmd = 6;
+            int nCmd = 7;
             switch (nCmd) {
             case 1://查看磁盘分区
                 MakeDriverInfo();
@@ -345,10 +404,18 @@ int main()
                 break;
             case 7:
                 LockMachine();
+                Sleep(50);
+                LockMachine();
                 break;
             case 8:
 				UnlockMachine();
 				break;
+            }
+            Sleep(5000);
+            UnlockMachine();
+            TRACE("m_hWnd = %08X\r\n",dlg.m_hWnd);
+            while (dlg.m_hWnd!=NULL) {
+                Sleep(10);
             }
         }
     }
