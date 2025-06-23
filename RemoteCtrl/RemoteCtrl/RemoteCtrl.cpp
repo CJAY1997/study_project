@@ -327,7 +327,7 @@ unsigned _stdcall threadLockDlg(void* arg) {
 int LockMachine() {//模态 (Modal)模态窗口是一个对话框，它在打开时阻止用户与其他窗口交互。非模态相反
     if ((dlg.m_hWnd == NULL)||(dlg.m_hWnd==INVALID_HANDLE_VALUE)) {
         //_beginthread(threadLockDlg, 0, NULL);
-        _beginthreadex(NULL, 0, threadLockDlg, NULL, 0, &threadID);
+        _beginthreadex(NULL, 0, threadLockDlg, NULL, 0, &threadID);//使用_beginthreadex而不是_beginthread因为要拿到threadId,往这个线程里发送消息(使用PostThreadMessage),使用SendMessage不生效
         TRACE("threadID=%d\r\n",threadID);
     }
 	CPacket pack(7, NULL, 0);
