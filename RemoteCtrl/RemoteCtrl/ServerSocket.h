@@ -37,7 +37,8 @@ public:
 			if (*(WORD*)(pData + i) == 0xFEFF) {
 				sHead = *(WORD*)(pData + i);
 				i += 2;
-			}
+				break;
+			}//---------------------FEFF-------------------------
 		}
 		if (i + 4 + 2 + 2 > nSize) {//包数据可能不全,或者包头未能全部接收到
 			nSize = 0;//?
@@ -138,34 +139,42 @@ public:
 	}
 
 	bool AcceptClient() {
-		char buffer[1024];
+		TRACE("enter AcceptClient\r\n");
 		sockaddr_in client_adr{};
 		int cli_sz = sizeof(client_adr);
 		m_client = accept(m_sock, (sockaddr*)&client_adr, &cli_sz);
+		TRACE("m_client = %d\r\n",m_client);
 		if (m_client == -1) return false;
 		return true;
 	}
 #define BUFFER_SIZE 4096
 	int DealCommand() {
 		if (m_client == -1)return -1;
-		//char buffer[1024]="";
 		char* buffer = new char[BUFFER_SIZE];
+		if (buffer == NULL) {
+			TRACE("内存不足!\r\n");
+			return -2;
+		}
 		memset(buffer, 0, BUFFER_SIZE);
 		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
 		while (true) {
 			size_t len = recv(m_client, buffer + index, BUFFER_SIZE - index, 0);
 			if (len <= 0) {
+				delete[] buffer;
 				return -1;
 			}
+			TRACE("recv : %d\r\n", len);  // debug接收数据正常
 			index += len;// 更新总未处理数据长度
 			len = index;
-			m_packet = CPacket((BYTE*)buffer, len);
+			m_packet = CPacket((BYTE*)buffer, len); //问题在这
 			if (len > 0) {
 				memmove(buffer, buffer + len, BUFFER_SIZE - len);//将后面解析到的有用数据移动到前面(删除废数据,如果有的话)*dest**​：目标内存地址（拷贝到哪）。​** src** ​：源内存地址（从哪拷贝）。​** count** ​：要拷贝的字节数。
 				index -= len;
+				delete[] buffer;
 				return m_packet.sCmd;
 			}
 		}
+		delete[] buffer;
 		return -1;
 	}
 
@@ -192,6 +201,13 @@ public:
 		}
 		return false;
 	}
+	CPacket& GetPacket() {
+		return m_packet;
+	}
+	void CloseClient() {
+		closesocket(m_client);
+		m_client = INVALID_SOCKET;
+	}
 private:
 	SOCKET m_client;
 	SOCKET m_sock;
@@ -203,7 +219,7 @@ private:
 	}
 	CServerSocket(){
 		m_client = INVALID_SOCKET;
-		if (InitSockEnv()==FALSE) {
+		if (InitSockEnv()==false) {
 			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"),MB_OK|MB_ICONERROR);
 			exit(0);
 		}
@@ -213,12 +229,12 @@ private:
 		WSACleanup();
 		closesocket(m_sock);
 	}
-	BOOL InitSockEnv() {
+	bool InitSockEnv() {
 		WSADATA data;
 		if (WSAStartup(MAKEWORD(1, 1), &data)!=0) {
-			return FALSE;
+			return false;
 		}
-		return TRUE;
+		return true;
 	}
 	static void releaseInstance() {
 		if (m_instance != NULL) {

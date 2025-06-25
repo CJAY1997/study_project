@@ -2,6 +2,7 @@
 #include "pch.h"
 #include "framework.h"
 #include <string>
+#include <vector>
 
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
@@ -38,6 +39,7 @@ public:
 			if (*(WORD*)(pData + i) == 0xFEFF) {
 				sHead = *(WORD*)(pData + i);
 				i += 2;
+				break;
 			}
 		}
 		if (i + 4 + 2 + 2 > nSize) {//包数据可能不全,或者包头未能全部接收到
@@ -113,19 +115,7 @@ typedef struct MouseEvent {
 	POINT ptXY;//坐标
 }MOUSEEV, * PMOUSEEV;
 
-std::string GetErrorInfo(int wsaErrCode) {
-	std::string ret;
-	LPVOID lpMsgBuf = NULL;//指向一个缓冲区，用于存储系统生成的错误消息。
-	FormatMessage(
-		FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
-		NULL,
-		wsaErrCode,
-		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-		(LPTSTR)&lpMsgBuf, 0, NULL);
-	ret = (char*)lpMsgBuf;
-	LocalFree(lpMsgBuf);
-	return ret;
-}
+std::string GetErrInfo(int wsaErrCode);
 
 class CClientSocket {
 public:
@@ -136,13 +126,15 @@ public:
 		}
 		return m_instance;
 	}
-	bool InitSocket(const std::string& strIPAddress) {
+	bool InitSocket(int nIP, int nPort) {
+		if (m_sock != INVALID_SOCKET) CloseSocket();
+		m_sock = socket(PF_INET, SOCK_STREAM, 0);
 		if (m_sock == -1)return false;
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
-		serv_adr.sin_addr.s_addr = inet_addr(strIPAddress.c_str());
-		serv_adr.sin_port = htons(9527);
+		serv_adr.sin_addr.s_addr = htonl(nIP);
+		serv_adr.sin_port = htons(nPort);
 		if (serv_adr.sin_addr.s_addr == INADDR_NONE) {
 			AfxMessageBox("指定的IP地址,不存在!");
 			return false;
@@ -150,21 +142,24 @@ public:
 		int ret=connect(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr));
 		if (ret == -1) {
 			AfxMessageBox("连接失败");
-			TRACE("连接失败:%d %s\r\n",WSAGetLastError(), GetErrorInfo(WSAGetLastError()).c_str());
+			TRACE("连接失败:%d %s\r\n",WSAGetLastError(), GetErrInfo(WSAGetLastError()).c_str());
 			return false;
 		}
 		return true;
 	}
 
-#define BUFFER_SIZE 4096
+	#define BUFFER_SIZE 4096
 	int DealCommand() {
 		if (m_sock == -1)return -1;
-		//char buffer[1024]="";
-		char* buffer = new char[BUFFER_SIZE];
+		char* buffer = m_buffer.data();
 		memset(buffer, 0, BUFFER_SIZE);
 		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
+		int cnt{};
 		while (true) {
+			cnt++;
+			TRACE("cnt = %d\r\n", cnt);
 			size_t len = recv(m_sock, buffer + index, BUFFER_SIZE - index, 0);
+			TRACE("client len = %d\r\n", len);
 			if (len <= 0) {
 				return -1;
 			}
@@ -172,7 +167,7 @@ public:
 			len = index;
 			m_packet = CPacket((BYTE*)buffer, len);
 			if (len > 0) {
-				memmove(buffer, buffer + len, BUFFER_SIZE - len);//将后面解析到的有用数据移动到前面(删除废数据,如果有的话)*dest**?：目标内存地址（拷贝到哪）。?** src** ?：源内存地址（从哪拷贝）。?** count** ?：要拷贝的字节数。
+				memmove(buffer, buffer + len, BUFFER_SIZE - len);
 				index -= len;
 				return m_packet.sCmd;
 			}
@@ -185,6 +180,7 @@ public:
 		return send(m_sock, pData, nSize, 0) > 0;
 	}
 	bool Send(CPacket& pack) {
+		TRACE("m_sock = %d\r\n", m_sock);
 		if (m_sock == -1) return false;
 		return send(m_sock, pack.Data(), pack.size(), 0) > 0;
 	}
@@ -203,7 +199,15 @@ public:
 		}
 		return false;
 	}
+	CPacket& GetPacket() {
+		return m_packet;
+	}
+	void CloseSocket() {
+		closesocket(m_sock);
+		m_sock = INVALID_SOCKET;
+	}
 private:
+	std::vector<char> m_buffer;
 	SOCKET m_sock;
 	CPacket m_packet;
 	CClientSocket& operator=(const CClientSocket& ss) {}
@@ -215,18 +219,18 @@ private:
 			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"), MB_OK | MB_ICONERROR);
 			exit(0);
 		}
-		m_sock = socket(PF_INET, SOCK_STREAM, 0);
+		m_buffer.resize(BUFFER_SIZE);
 	}
 	~CClientSocket() {
 		WSACleanup();
 		closesocket(m_sock);
 	}
-	BOOL InitSockEnv() {
+	bool InitSockEnv() {
 		WSADATA data;
 		if (WSAStartup(MAKEWORD(1, 1), &data) != 0) {
-			return FALSE;
+			return false;
 		}
-		return TRUE;
+		return true;
 	}
 	static void releaseInstance() {
 		if (m_instance != NULL) {
