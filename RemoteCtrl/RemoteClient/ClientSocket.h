@@ -154,10 +154,7 @@ public:
 		char* buffer = m_buffer.data();
 		memset(buffer, 0, BUFFER_SIZE);
 		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
-		int cnt{};
 		while (true) {
-			cnt++;
-			TRACE("cnt = %d\r\n", cnt);
 			size_t len = recv(m_sock, buffer + index, BUFFER_SIZE - index, 0);
 			TRACE("client len = %d\r\n", len);
 			if (len <= 0) {

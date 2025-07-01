@@ -45,7 +45,7 @@ int MakeDriverInfo() {//1==>A 2==>B 3==>C... 26==>Z
 	OutputDebugStringA(result.c_str());
 	CPacket pack(1, (BYTE*)result.c_str(), result.size());//打包
 	Dump((BYTE*)pack.Data(), pack.size());
-	//CServerSocket::getInstance()->Send(pack);
+	CServerSocket::getInstance()->Send(pack);
 	return 0;
 }
 #include <stdio.h>
