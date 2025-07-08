@@ -43,28 +43,15 @@ int MakeDriverInfo() {//1==>A 2==>B 3==>C... 26==>Z
 		}
 	}
 	OutputDebugStringA(result.c_str());
-	CPacket pack(1, (BYTE*)result.c_str(), result.size());//打包
-	Dump((BYTE*)pack.Data(), pack.size());
+	CPacket pack(1, (BYTE*)result.c_str(), result.size()); //打包
+	Dump((BYTE*)pack.Data(), pack.Size());
 	CServerSocket::getInstance()->Send(pack);
 	return 0;
 }
+
 #include <stdio.h>
 #include <io.h>
 #include <list>
-
-typedef struct file_info {
-	file_info() {
-		IsInvalid = FALSE;
-		IsDirectory = -1;
-		BOOL HasNext = TRUE;
-		memset(szFileName, 0, sizeof(szFileName));
-	}
-	BOOL IsInvalid;//是否有效
-	BOOL IsDirectory;//是否为目录 0 否 1 是
-	BOOL HasNext;//是否还有后续 0 没有 1有
-	char szFileName[256];//文件名
-
-}FILEINFO, * PFILEINFO;
 
 int MakeDirectoryInfo() {
 	std::string strPath;
@@ -75,11 +62,7 @@ int MakeDirectoryInfo() {
 	}
 	if (_chdir(strPath.c_str()) != 0) {
 		FILEINFO finfo;
-		finfo.IsInvalid = TRUE;
-		finfo.IsDirectory = TRUE;
 		finfo.HasNext = FALSE;
-		memcpy(finfo.szFileName, strPath.c_str(), strPath.size());
-		//lstFileInfos.push_back(finfo);
 		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
 		CServerSocket::getInstance()->Send(pack);
 		OutputDebugString(_T("没有权限,访问目录!!"));
@@ -89,14 +72,17 @@ int MakeDirectoryInfo() {
 	int hfind = 0;
 	if ((hfind = _findfirst("*", &fdata)) == -1) {
 		OutputDebugString(_T("没有找到任何文件!!"));
+		FILEINFO finfo;
+		finfo.HasNext = FALSE;
+		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
+		CServerSocket::getInstance()->Send(pack);
 		return -3;
 	}
-
 	do {
 		FILEINFO finfo;
 		finfo.IsDirectory = (fdata.attrib & _A_SUBDIR) != 0;
 		memcpy(finfo.szFileName, fdata.name, strlen(fdata.name));
-		//lstFileInfos.push_back(finfo);
+		TRACE("%s\r\n", finfo.szFileName);
 		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
 		CServerSocket::getInstance()->Send(pack);
 	} while (!_findnext(hfind, &fdata));
@@ -290,7 +276,7 @@ unsigned _stdcall threadLockDlg(void* arg) {
 	rect.top = 0;
 	rect.right = GetSystemMetrics(SM_CXFULLSCREEN);
 	rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);
-	rect.bottom *= 1.03;
+	rect.bottom = LONG(rect.bottom*1.03);
 	TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
 	dlg.MoveWindow(rect);
 	//窗口置顶

@@ -3,6 +3,7 @@
 #include "framework.h"
 #include <string>
 #include <vector>
+#define BUFFER_SIZE 4096
 
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
@@ -115,6 +116,20 @@ typedef struct MouseEvent {
 	POINT ptXY;//坐标
 }MOUSEEV, * PMOUSEEV;
 
+typedef struct file_info {
+	file_info() {
+		IsInvalid = FALSE;
+		IsDirectory = -1;
+		BOOL HasNext = TRUE;
+		memset(szFileName, 0, sizeof(szFileName));
+	}
+	BOOL IsInvalid;//是否有效
+	BOOL IsDirectory;//是否为目录 0 否 1 是
+	BOOL HasNext;//是否还有后续 0 没有 1有
+	char szFileName[256];//文件名
+
+}FILEINFO, * PFILEINFO;
+
 std::string GetErrInfo(int wsaErrCode);
 
 class CClientSocket {
@@ -148,8 +163,7 @@ public:
 		return true;
 	}
 
-	#define BUFFER_SIZE 4096
-	int DealCommand() {
+	int DealCommand() {//接收服务端发来的数据，并且将数据放入缓冲区m_packet
 		if (m_sock == -1)return -1;
 		char* buffer = m_buffer.data();
 		memset(buffer, 0, BUFFER_SIZE);
@@ -229,7 +243,7 @@ private:
 		}
 		return true;
 	}
-	static void releaseInstance() {
+	static void releaseInstance() {//为什么不直接delete m_instance
 		if (m_instance != NULL) {
 			CClientSocket* tmp = m_instance;
 			m_instance = NULL;

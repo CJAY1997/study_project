@@ -1,9 +1,10 @@
 ﻿#pragma once
 #include "pch.h"
 #include "framework.h"
-
+void Dump(BYTE* pData, size_t nSize);
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
+#define BUFFER_SIZE 4096
 
 class CPacket {
 public:
@@ -78,7 +79,7 @@ public:
 		}
 		return*this;
 	}
-	int size() {//包数据的大小
+	int Size() {//包数据的大小
 		return nLength + 6;
 	}
 	const char* Data() {
@@ -112,6 +113,21 @@ typedef struct MouseEvent{
 	WORD nButton;//左键\右键\中键
 	POINT ptXY;//坐标
 }MOUSEEV,*PMOUSEEV;
+
+typedef struct file_info {
+	file_info() {
+		IsInvalid = FALSE;
+		IsDirectory = -1;
+		BOOL HasNext = TRUE;
+		memset(szFileName, 0, sizeof(szFileName));
+	}
+	BOOL IsInvalid;//是否有效
+	BOOL IsDirectory;//是否为目录 0 否 1 是
+	BOOL HasNext;//是否还有后续 0 没有 1有
+	char szFileName[256];//文件名
+
+}FILEINFO, *PFILEINFO;
+
 class CServerSocket {
 public:
 	static CServerSocket* getInstance() {
@@ -147,7 +163,7 @@ public:
 		if (m_client == -1) return false;
 		return true;
 	}
-#define BUFFER_SIZE 4096
+
 	int DealCommand() {
 		if (m_client == -1)return -1;
 		char* buffer = new char[BUFFER_SIZE];
@@ -184,7 +200,8 @@ public:
 	}
 	bool Send(CPacket& pack) {
 		if (m_client == -1) return false;
-		return send(m_client, pack.Data(), pack.size(), 0) > 0;
+		Dump((BYTE*)pack.Data(), pack.Size());
+		return send(m_client, pack.Data(), pack.Size(), 0) > 0;
 	}
 	bool GetFilePath(std::string & strPath) {
 		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))
