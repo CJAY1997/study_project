@@ -8,7 +8,7 @@ void Dump(BYTE* pData, size_t nSize);
 
 class CPacket {
 public:
-	CPacket():sHead(0), nLength(0), sCmd(0), sSum(0) {}
+	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
 	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {//打包
 		sHead = 0xFEFF;
 		nLength = nSize + 4; // 
@@ -22,7 +22,7 @@ public:
 		}
 		sSum = 0;
 		for (size_t j = 0; j < strData.size(); j++) {
-			sSum += BYTE(strData[j] ) & 0xFF;
+			sSum += BYTE(strData[j]) & 0xFF;
 		}
 	}
 	CPacket(const CPacket& pack) {//拷贝构造函数
@@ -34,7 +34,7 @@ public:
 	}
 	CPacket(const BYTE* pData, size_t& nSize) {//解包 为什么用BYTE
 		size_t i = 0;
-		for (; i < nSize;i++) {
+		for (; i < nSize; i++) {
 			if (*(WORD*)(pData + i) == 0xFEFF) {
 				sHead = *(WORD*)(pData + i);
 				i += 2;
@@ -102,7 +102,7 @@ public:
 };
 #pragma pack(pop)
 
-typedef struct MouseEvent{
+typedef struct MouseEvent {
 	MouseEvent() {
 		nAction = 0;
 		nButton = -1;
@@ -112,7 +112,7 @@ typedef struct MouseEvent{
 	WORD nAction;//点击\移动\双击
 	WORD nButton;//左键\右键\中键
 	POINT ptXY;//坐标
-}MOUSEEV,*PMOUSEEV;
+}MOUSEEV, * PMOUSEEV;
 
 typedef struct file_info {
 	file_info() {
@@ -126,12 +126,12 @@ typedef struct file_info {
 	BOOL HasNext;//是否还有后续 0 没有 1有
 	char szFileName[256];//文件名
 
-}FILEINFO, *PFILEINFO;
+}FILEINFO, * PFILEINFO;
 
 class CServerSocket {
 public:
 	static CServerSocket* getInstance() {
-		if (m_instance==NULL)
+		if (m_instance == NULL)
 		{
 			m_instance = new CServerSocket();
 		}
@@ -140,7 +140,7 @@ public:
 	bool InitSocket() {
 		if (m_sock == -1)return false;
 		sockaddr_in serv_adr;
-		memset(&serv_adr, 0 ,sizeof(serv_adr));
+		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
 		serv_adr.sin_addr.s_addr = INADDR_ANY;
 		serv_adr.sin_port = htons(9527);
@@ -159,7 +159,7 @@ public:
 		sockaddr_in client_adr{};
 		int cli_sz = sizeof(client_adr);
 		m_client = accept(m_sock, (sockaddr*)&client_adr, &cli_sz);
-		TRACE("m_client = %d\r\n",m_client);
+		TRACE("m_client = %d\r\n", m_client);
 		if (m_client == -1) return false;
 		return true;
 	}
@@ -203,7 +203,7 @@ public:
 		Dump((BYTE*)pack.Data(), pack.Size());
 		return send(m_client, pack.Data(), pack.Size(), 0) > 0;
 	}
-	bool GetFilePath(std::string & strPath) {
+	bool GetFilePath(std::string& strPath) {
 		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))
 		if ((m_packet.sCmd >= 2) && (m_packet.sCmd <= 4)) {
 			strPath = m_packet.strData;
@@ -213,7 +213,7 @@ public:
 	}
 	bool GetMouseEvent(MOUSEEV& mouse) {
 		if (m_packet.sCmd == 5) {
-			memcpy(&mouse, m_packet.strData.c_str(),sizeof(MOUSEEV));//??
+			memcpy(&mouse, m_packet.strData.c_str(), sizeof(MOUSEEV));//??
 			return true;
 		}
 		return false;
@@ -229,15 +229,15 @@ private:
 	SOCKET m_client;
 	SOCKET m_sock;
 	CPacket m_packet;
-	CServerSocket& operator=(const CServerSocket& ss){}
+	CServerSocket& operator=(const CServerSocket& ss) {}
 	CServerSocket(const CServerSocket& ss) {
 		m_sock = ss.m_sock;
 		m_client = ss.m_client;
 	}
-	CServerSocket(){
+	CServerSocket() {
 		m_client = INVALID_SOCKET;
-		if (InitSockEnv()==false) {
-			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"),MB_OK|MB_ICONERROR);
+		if (InitSockEnv() == false) {
+			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"), MB_OK | MB_ICONERROR);
 			exit(0);
 		}
 		m_sock = socket(PF_INET, SOCK_STREAM, 0);
@@ -248,7 +248,7 @@ private:
 	}
 	bool InitSockEnv() {
 		WSADATA data;
-		if (WSAStartup(MAKEWORD(1, 1), &data)!=0) {
+		if (WSAStartup(MAKEWORD(1, 1), &data) != 0) {
 			return false;
 		}
 		return true;

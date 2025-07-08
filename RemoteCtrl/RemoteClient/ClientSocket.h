@@ -96,7 +96,7 @@ public:
 	}
 public:
 	WORD sHead;//固定位0xFEFF   2
-	DWORD nLength;//包长度(从控制命令开始,到和校验结束)   4 + nLength
+	DWORD nLength;//包长度(从控制命令开始,到和校验结束) 4 + nLength
 	WORD sCmd;//控制命令  2 最大2^16-1=65535
 	std::string strData;//包数据
 	WORD sSum;//和校验  2
@@ -154,10 +154,10 @@ public:
 			AfxMessageBox("指定的IP地址,不存在!");
 			return false;
 		}
-		int ret=connect(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr));
+		int ret = connect(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr));
 		if (ret == -1) {
 			AfxMessageBox("连接失败");
-			TRACE("连接失败:%d %s\r\n",WSAGetLastError(), GetErrInfo(WSAGetLastError()).c_str());
+			TRACE("连接失败:%d %s\r\n", WSAGetLastError(), GetErrInfo(WSAGetLastError()).c_str());
 			return false;
 		}
 		return true;
