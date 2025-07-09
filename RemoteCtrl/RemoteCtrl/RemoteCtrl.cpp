@@ -118,6 +118,7 @@ int DownloadFile() {
 		fseek(pFile, 0, SEEK_END);//fseek 函数用于移动文件指针的位置
 		data = _ftelli64(pFile);//_ftelli64 函数用于获取当前文件指针的位置，返回值为当前指针到文件开头的字节数。
 		CPacket head(4, (BYTE*)&data, 8);
+		CServerSocket::getInstance()->Send(head);
 		fseek(pFile, 0, SEEK_SET);// 重置文件指针到开头
 		char buffer[1024]{};
 		size_t rlen{};
