@@ -338,6 +338,19 @@ int TestConnect() {
 	return 0;
 }
 
+int DeletelocalFile() {
+	std::string strPath;
+	CServerSocket::getInstance()->GetFilePath(strPath);
+	TCHAR sPath[MAX_PATH] = _T("");//定义宽字符数组
+	mbstowcs(sPath, strPath.c_str(), strPath.size());// 转换 std::string 到 TCHAR
+	MultiByteToWideChar(CP_ACP, 0, strPath.c_str(),strPath.size(), sPath, sizeof(sPath)/sizeof(TCHAR));
+	DeleteFileA(strPath.c_str());
+	CPacket pack(9, NULL, 0);
+	bool ret = CServerSocket::getInstance()->Send(pack);
+	TRACE("Send ret = %d\r\n", ret);
+	return 0;
+}
+
 int ExcuteCommand(int nCmd) {
 	int ret{ 0 };
 	//全局的静态变量
@@ -365,6 +378,9 @@ int ExcuteCommand(int nCmd) {
 		break;
 	case 8:
 		ret = UnlockMachine();
+		break;
+	case 9://删除文件
+		ret = DeletelocalFile();
 		break;
 	case 1981:
 		ret = TestConnect();

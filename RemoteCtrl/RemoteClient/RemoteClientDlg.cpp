@@ -259,6 +259,27 @@ void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
 	} while (hSub != NULL);
 }
 
+void CRemoteClientDlg::LoadFileCurrent() {
+	HTREEITEM hTree = m_Tree.GetSelectedItem();
+	CString strPath = GetPath(hTree);
+	m_List.DeleteAllItems();
+	int nCmd = SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	PFILEINFO pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
+	CClientSocket* pClient = CClientSocket::getInstance();
+	while (pInfo->HasNext) {
+		TRACE("[%s] isdir %d\r\n", pInfo->szFileName, pInfo->IsDirectory);
+		if (!pInfo->IsDirectory) {
+			m_List.InsertItem(0, pInfo->szFileName);
+		}
+		int cmd = pClient->DealCommand();
+		TRACE("ack: %d\r\n", cmd);
+		if (cmd < 0) break;
+		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
+		continue;
+	}
+	pClient->CloseSocket();
+}
+
 void CRemoteClientDlg::LoadFileFinfo() {
 	CPoint ptMouse;//声明一个 CPoint 对象 ptMouse，用于存储鼠标的坐标
 	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
@@ -329,11 +350,10 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult) {
 	}
 }
 
-
 void CRemoteClientDlg::OnDownloadFile() {
 	int nListSelected = m_List.GetSelectionMark();
 	CString strFile = m_List.GetItemText(nListSelected, 0);
-	CFileDialog dlg(FALSE, "*", 
+	CFileDialog dlg(FALSE, NULL, 
 		m_List.GetItemText(nListSelected, 0), 
 		OFN_OVERWRITEPROMPT| OFN_HIDEREADONLY, NULL, this);
 	if (dlg.DoModal() == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
@@ -346,39 +366,56 @@ void CRemoteClientDlg::OnDownloadFile() {
 		strFile = GetPath(hSelected) + strFile;
 		TRACE("[%s]\r\n", LPCSTR(strFile));//为什么要转成LPCSTR?
 		int ret = SendCommandPacket(4, false, (BYTE*)LPCSTR(strFile), strFile.GetLength());
-		if (ret < 0) {
-			AfxMessageBox("执行下载命令失败!!!");
-			TRACE("执行下载失败: ret =%d\r\n", ret);
-			return;
-		}
 		CClientSocket* pClient = CClientSocket::getInstance();
-		long long nLength = *(long long*)pClient->GetPacket().strData.c_str();
-		if (nLength == 0) {
-			AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
-			return;
-		}
-		long long nCount = 0;
-		while (nCount < nLength) {
-			ret = pClient->DealCommand();
+		do {
 			if (ret < 0) {
-				AfxMessageBox("传输失败!!");
-				TRACE("传输失败: ret =%d\r\n", ret);
+				AfxMessageBox("执行下载命令失败!!!");
+				TRACE("执行下载失败: ret =%d\r\n", ret);
 				break;
 			}
-			fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
-			nCount += pClient->GetPacket().strData.size();
-		}
+			long long nLength = *(long long*)pClient->GetPacket().strData.c_str();
+			if (nLength == 0) {
+				AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
+				break;
+			}
+			long long nCount = 0;
+			while (nCount < nLength) {
+				ret = pClient->DealCommand();
+				if (ret < 0) {
+					AfxMessageBox("传输失败!!");
+					TRACE("传输失败: ret =%d\r\n", ret);
+					break;
+				}
+				fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
+				nCount += pClient->GetPacket().strData.size();
+			}
+		} while (false);
 		fclose(pFile);
 		pClient->CloseSocket();
 	}
 }
 
 void CRemoteClientDlg::OnDeleteFile() {
-	
-
+	HTREEITEM hSelected = m_Tree.GetSelectedItem();
+	CString strPath = GetPath(hSelected);
+	int nSelected = m_List.GetSelectionMark();
+	CString strFile = m_List.GetItemText(nSelected, 0);
+	strFile = strPath + strFile;
+	int ret = SendCommandPacket(9, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	if (ret < 0) {
+		AfxMessageBox("删除文件命令执行失败!!");
+	}
+	LoadFileCurrent();
 }
 
 void CRemoteClientDlg::OnRunFile() {
-	
-
+	HTREEITEM hSelected = m_Tree.GetSelectedItem();
+	CString strPath = GetPath(hSelected);
+	int nSelected = m_List.GetSelectionMark();
+	CString strFile = m_List.GetItemText(nSelected, 0);
+	strFile = strPath + strFile;
+	int ret = SendCommandPacket(3, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	if (ret < 0) {
+		AfxMessageBox("打开文件命令执行失败!!");
+	}
 }
