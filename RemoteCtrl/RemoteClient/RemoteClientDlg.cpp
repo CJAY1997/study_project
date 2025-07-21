@@ -45,10 +45,7 @@ void CAboutDlg::DoDataExchange(CDataExchange* pDX)
 BEGIN_MESSAGE_MAP(CAboutDlg, CDialogEx)
 END_MESSAGE_MAP()
 
-
 // CRemoteClientDlg 对话框
-
-
 
 CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	: CDialogEx(IDD_REMOTECLIENT_DIALOG, pParent)
@@ -80,7 +77,7 @@ int CRemoteClientDlg::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, 
 	ret = pClient->Send(pack);
 	TRACE("Send ret = %d\r\n", ret);
 	int cmd = pClient->DealCommand();
-	TRACE("ack = %d\r\n", cmd);
+	TRACE("Ack = %d\r\n", cmd);
 	if (bAutoClose) {
 		pClient->CloseSocket();
 	}
@@ -99,6 +96,7 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_COMMAND(ID_DOWNLOAD_FILE, &CRemoteClientDlg::OnDownloadFile)
 	ON_COMMAND(ID_DELETE_FILE, &CRemoteClientDlg::OnDeleteFile)
 	ON_COMMAND(ID_RUN_FILE, &CRemoteClientDlg::OnRunFile)
+	ON_MESSAGE(WM_SEND_PACKET, &CRemoteClientDlg::OnSendPacket)//注册消息③,WM_SEND_PACKET对应的处理函数是OnSendPacket()
 END_MESSAGE_MAP()
 
 
@@ -127,7 +125,6 @@ BOOL CRemoteClientDlg::OnInitDialog()
 			pSysMenu->AppendMenu(MF_STRING, IDM_ABOUTBOX, strAboutMenu);
 		}
 	}
-
 	// 设置此对话框的图标。  当应用程序主窗口不是对话框时，框架将自动
 	//  执行此操作
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
@@ -138,7 +135,9 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	m_server_address = 0x7F000001;//127.0.0.1
 	m_nPort = _T("9527");
 	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性
-
+	m_dlgStatus.Create(IDD_DLG_STATUS, this);
+	m_dlgStatus.ShowWindow(SW_HIDE);
+	m_isFull = false;
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
 
@@ -231,11 +230,6 @@ void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 		}
 		dr += drivers[i];
 	}
-	// 处理最后一个驱动器
-	if (!dr.empty()) {
-		dr += ":"; // 添加冒号
-		m_Tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 插入最后一个驱动器
-	}
 }
 
 CString CRemoteClientDlg::GetPath(HTREEITEM hTree) {
@@ -259,6 +253,115 @@ void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
 	} while (hSub != NULL);
 }
 
+void CRemoteClientDlg::OnDownloadFile() {
+	////////添加线程函数
+	_beginthread(CRemoteClientDlg::threadEntryForDownFile, 0, this);//参数1:线程的入口函数，必须是一个接受 void* 参数并返回 void 的函数
+	BeginWaitCursor();//光标设置为沙漏状态
+	m_dlgStatus.m_info.SetWindowText(_T("命令正在执行中!"));
+	m_dlgStatus.ShowWindow(SW_SHOW);// 显示状态对话框
+	m_dlgStatus.CenterWindow(this);// 将对话框居中
+	m_dlgStatus.SetActiveWindow();// 设置为活动窗口
+	//TODO: 大文件传输需要额外的处理
+}
+
+void CRemoteClientDlg::threadEntryForWatchData(void* arg) {
+	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
+	thiz->threadWatchData();
+	_endthread();
+}
+
+void CRemoteClientDlg::threadWatchData() {
+	CClientSocket* pClient = nullptr;
+	do {
+		pClient = CClientSocket::getInstance();
+	} while (pClient==nullptr);
+	for (;;) {//等价于while(true)
+		CPacket pack(6, NULL, 0);
+		bool ret=pClient->Send(pack);
+		if (ret) {
+			int cmd = pClient->DealCommand();//拿数据
+			if (cmd == 6) {
+				if (!m_isFull) {
+					BYTE* pData = (BYTE*)pClient->GetPacket().strData.c_str();
+					//TODO:存入CImage
+					m_isFull = true;
+				}
+				
+			}
+		}
+		else {
+			Sleep(1);
+		}
+		
+	}
+}
+
+void CRemoteClientDlg::threadEntryForDownFile(void* arg) {
+	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
+	thiz->threadDownFile();// 调用实际的下载逻辑
+	_endthread();
+}
+
+void CRemoteClientDlg::threadDownFile() {
+	int nListSelected = m_List.GetSelectionMark();
+	CString strFile = m_List.GetItemText(nListSelected, 0);
+	CFileDialog dlg(FALSE, NULL,
+		m_List.GetItemText(nListSelected, 0),
+		OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY, NULL, this);// 创建文件对话框以选择保存路径
+	int result = dlg.DoModal();
+	if (result == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
+		FILE* pFile = fopen(dlg.GetPathName(), "wb+");
+		if (pFile == NULL) {
+			AfxMessageBox("没有权限保存该文件!!!");
+			m_dlgStatus.ShowWindow(SW_HIDE);
+			EndWaitCursor();
+			return;
+		}
+		HTREEITEM hSelected = m_Tree.GetSelectedItem();
+		strFile = GetPath(hSelected) + strFile;
+		TRACE("[%s]\r\n", (LPCSTR)strFile);
+		CClientSocket* pClient = CClientSocket::getInstance();
+		do {
+			//int ret = SendCommandPacket(4, false, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+			int ret = SendMessage(WM_SEND_PACKET, 4 << 1 | 0, (LPARAM)(LPCSTR)strFile);
+			if (ret < 0) {
+				AfxMessageBox("执行下载命令失败!!!");
+				TRACE("执行下载失败: ret =%d\r\n", ret);
+				break;
+			}
+			long long nLength = *(long long*)pClient->GetPacket().strData.c_str();
+			//TRACE("nLength=%d\r\n", nLength);
+			if (nLength == 0) {
+				AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
+				break;
+			}
+			long long nCount = 0;
+			while (nCount < nLength) {
+				ret = pClient->DealCommand();
+				if (ret < 0) {
+					AfxMessageBox("传输失败!!");
+					TRACE("传输失败: ret =%d\r\n", ret);
+					break;
+				}
+				CPacket packet(pClient->GetPacket());
+				size_t t=fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
+				nCount += pClient->GetPacket().strData.size();
+			}
+		} while (false);
+		fclose(pFile);
+		pClient->CloseSocket();
+	}
+	else if(result == IDCANCEL){
+		m_dlgStatus.ShowWindow(SW_HIDE);
+		EndWaitCursor();
+		MessageBox(_T("已取消下载文件!"), _T("提示!"), MB_OK);
+		return;
+	}
+	m_dlgStatus.ShowWindow(SW_HIDE);
+	EndWaitCursor();
+	MessageBox(_T("文件下载完成!"), _T("完成"));
+}
+
 void CRemoteClientDlg::LoadFileCurrent() {
 	HTREEITEM hTree = m_Tree.GetSelectedItem();
 	CString strPath = GetPath(hTree);
@@ -272,7 +375,6 @@ void CRemoteClientDlg::LoadFileCurrent() {
 			m_List.InsertItem(0, pInfo->szFileName);
 		}
 		int cmd = pClient->DealCommand();
-		TRACE("ack: %d\r\n", cmd);
 		if (cmd < 0) break;
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 		continue;
@@ -281,8 +383,9 @@ void CRemoteClientDlg::LoadFileCurrent() {
 }
 
 void CRemoteClientDlg::LoadFileFinfo() {
+	TRACE("加载文件信息\r\n");
 	CPoint ptMouse;//声明一个 CPoint 对象 ptMouse，用于存储鼠标的坐标
-	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
+ 	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
 	m_Tree.ScreenToClient(&ptMouse);//将 ptMouse 中的屏幕坐标转换为树控件的坐标
 	HTREEITEM hTreeSelected = m_Tree.HitTest(ptMouse, 0);//检测在指定坐标处是否有树项被点击,返回一个HTREEITEM类型的值，表示在该鼠标位置上所对应的树项。如果该位置没有任何树项，返回值将为NULL
 	if (hTreeSelected == NULL)//如果啥也没点到,直接返回
@@ -295,6 +398,7 @@ void CRemoteClientDlg::LoadFileFinfo() {
 	int nCmd = SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	PFILEINFO pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();//为什么可以这样强制类型转换
 	CClientSocket* pClient = CClientSocket::getInstance();
+	//int Count = 0;
 	while (pInfo->HasNext) {
 		TRACE("[%s] isdir %d\r\n", pInfo->szFileName, pInfo->IsDirectory);
 		if (pInfo->IsDirectory) {
@@ -311,30 +415,28 @@ void CRemoteClientDlg::LoadFileFinfo() {
 		else {
 			m_List.InsertItem(0, pInfo->szFileName);
 		}
+		//Count++;
 		int cmd = pClient->DealCommand();
-		TRACE("ack: %d\r\n", cmd);
+		//TRACE("ack: %d\r\n", cmd);
 		if (cmd < 0) break;
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
-		continue;
 	}
 	pClient->CloseSocket();
+	//TRACE("Client: Count = [%d]\r\n", Count);
 }
 
-void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {
-	// TODO: 在此添加控件通知处理程序代码
+void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键双击
 	*pResult = 0;
 	LoadFileFinfo();
 }
 
-void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {
-	// TODO: 在此添加控件通知处理程序代码
+void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键单击
 	*pResult = 0;
 	LoadFileFinfo();
 }
 
 void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult) {
 	LPNMITEMACTIVATE pNMItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
-	// TODO: 在此添加控件通知处理程序代码
 	*pResult = 0;
 	CPoint ptMouse, ptList;
 	GetCursorPos(&ptMouse);
@@ -350,50 +452,7 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult) {
 	}
 }
 
-void CRemoteClientDlg::OnDownloadFile() {
-	int nListSelected = m_List.GetSelectionMark();
-	CString strFile = m_List.GetItemText(nListSelected, 0);
-	CFileDialog dlg(FALSE, NULL, 
-		m_List.GetItemText(nListSelected, 0), 
-		OFN_OVERWRITEPROMPT| OFN_HIDEREADONLY, NULL, this);
-	if (dlg.DoModal() == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
-		FILE* pFile = fopen(dlg.GetPathName(), "wb+");
-		if (pFile == NULL) {
-			AfxMessageBox("没有权限保存该文件!!!");
-			return;
-		}
-		HTREEITEM hSelected = m_Tree.GetSelectedItem();
-		strFile = GetPath(hSelected) + strFile;
-		TRACE("[%s]\r\n", LPCSTR(strFile));//为什么要转成LPCSTR?
-		int ret = SendCommandPacket(4, false, (BYTE*)LPCSTR(strFile), strFile.GetLength());
-		CClientSocket* pClient = CClientSocket::getInstance();
-		do {
-			if (ret < 0) {
-				AfxMessageBox("执行下载命令失败!!!");
-				TRACE("执行下载失败: ret =%d\r\n", ret);
-				break;
-			}
-			long long nLength = *(long long*)pClient->GetPacket().strData.c_str();
-			if (nLength == 0) {
-				AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
-				break;
-			}
-			long long nCount = 0;
-			while (nCount < nLength) {
-				ret = pClient->DealCommand();
-				if (ret < 0) {
-					AfxMessageBox("传输失败!!");
-					TRACE("传输失败: ret =%d\r\n", ret);
-					break;
-				}
-				fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
-				nCount += pClient->GetPacket().strData.size();
-			}
-		} while (false);
-		fclose(pFile);
-		pClient->CloseSocket();
-	}
-}
+
 
 void CRemoteClientDlg::OnDeleteFile() {
 	HTREEITEM hSelected = m_Tree.GetSelectedItem();
@@ -405,7 +464,7 @@ void CRemoteClientDlg::OnDeleteFile() {
 	if (ret < 0) {
 		AfxMessageBox("删除文件命令执行失败!!");
 	}
-	LoadFileCurrent();
+	LoadFileCurrent();//TODO:文件夹中文件显示有BUG,会缺漏文件
 }
 
 void CRemoteClientDlg::OnRunFile() {
@@ -418,4 +477,11 @@ void CRemoteClientDlg::OnRunFile() {
 	if (ret < 0) {
 		AfxMessageBox("打开文件命令执行失败!!");
 	}
+}
+
+LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {
+	// ④ 实现消息处理函数
+	CString strFile = (LPCSTR)lParam;
+	int ret = SendCommandPacket(wParam>>1, wParam &1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	return ret;
 }

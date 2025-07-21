@@ -32,7 +32,7 @@ public:
 		strData = pack.strData;
 		sSum = pack.sSum;
 	}
-	CPacket(const BYTE* pData, size_t& nSize) {//解包 为什么用BYTE
+	CPacket(const BYTE* pData, size_t& nSize) {
 		size_t i = 0;
 		for (; i < nSize; i++) {
 			if (*(WORD*)(pData + i) == 0xFEFF) {
@@ -62,7 +62,7 @@ public:
 			sum += BYTE(strData[j]) & 0xFF;//BYTE()是调用 BYTE 的构造函数
 		}
 		if (sum == sSum) {
-			nSize = nLength;//head2 length4 data...
+			nSize = i;//head2 length4 data...
 			return;
 		}
 		nSize = 0;//表示没有解析到
@@ -88,7 +88,9 @@ public:
 		*(WORD*)pData = sHead; pData += 2;
 		*(DWORD*)(pData) = nLength; pData += 4;
 		*(WORD*)pData = sCmd; pData += 2;
-		memcpy(pData, strData.c_str(), strData.size()); pData += strData.size();
+		size_t s = strData.size();
+		memcpy(pData, strData.c_str(), strData.size()); 
+		pData += strData.size();
 		*(WORD*)pData = sSum;
 		return strOut.c_str();
 	}
@@ -98,7 +100,7 @@ public:
 	WORD sCmd;//控制命令  2 最大2^16-1=65535
 	std::string strData;//包数据
 	WORD sSum;//和校验  2
-	std::string strOut;//整个包的数据
+	std::string strOut;//整个包的数k.
 };
 #pragma pack(pop)
 
@@ -118,7 +120,7 @@ typedef struct file_info {
 	file_info() {
 		IsInvalid = FALSE;
 		IsDirectory = -1;
-		BOOL HasNext = TRUE;
+		HasNext = TRUE;
 		memset(szFileName, 0, sizeof(szFileName));
 	}
 	BOOL IsInvalid;//是否有效
@@ -175,7 +177,7 @@ public:
 		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
 		while (true) {
 			size_t len = recv(m_client, buffer + index, BUFFER_SIZE - index, 0);
-			if (len <= 0) {
+			if ((len < 0)&&(index==0)) {// len==0 连接断开但不退出,继续处理buffer中未处理的数据
 				delete[] buffer;
 				return -1;
 			}
@@ -200,8 +202,9 @@ public:
 	}
 	bool Send(CPacket& pack) {
 		if (m_client == -1) return false;
-		Dump((BYTE*)pack.Data(), pack.Size());
-		return send(m_client, pack.Data(), pack.Size(), 0) > 0;
+		//Dump((BYTE*)pack.Data(), pack.Size());
+		int ret = send(m_client, pack.Data(), pack.Size(), 0);
+		return ret> 0;
 	}
 	bool GetFilePath(std::string& strPath) {
 		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))

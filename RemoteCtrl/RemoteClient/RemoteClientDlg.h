@@ -4,7 +4,9 @@
 
 #pragma once
 #include "ClientSocket.h"
+#include "StatusDlg.h"
 
+#define WM_SEND_PACKET (WM_USER + 1) //发送数据包的消息 (自定义消息:从WM_USER开始+)①
 
 // CRemoteClientDlg 对话框
 class CRemoteClientDlg : public CDialogEx
@@ -20,8 +22,14 @@ public:
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV 支持
-
 private:
+	CImage m_image;//缓存
+	bool m_isFull;//缓存是否有数据 true表示有缓存数据 false表示没有缓存数据
+private:
+	static void threadEntryForWatchData(void* arg);//线程入口函数：线程入口函数必须是非成员函数或静态成员函数。由于线程创建时不会有 this 指针，使用 static 允许您定义一个成员函数，而不需要实例化对象。静态函数不能使用this指针
+	void threadWatchData(); //成员函数能使用this指针
+	static void threadEntryForDownFile(void* arg);
+	void threadDownFile();
 	void LoadFileCurrent();
 	void LoadFileFinfo();
 	CString GetPath(HTREEITEM hTree);
@@ -42,6 +50,7 @@ private:
 	// 实现
 protected:
 	HICON m_hIcon;
+	CStatusDlg m_dlgStatus;
 
 	// 生成的消息映射函数
 	virtual BOOL OnInitDialog();
@@ -63,4 +72,5 @@ public:
 	afx_msg void OnDownloadFile();
 	afx_msg void OnDeleteFile();
 	afx_msg void OnRunFile();
+	afx_msg LRESULT OnSendPacket(WPARAM wParam,LPARAM lParam);//定义自定义消息响应函数②,③在cpp中
 };

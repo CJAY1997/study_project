@@ -64,7 +64,7 @@ public:
 			sum += BYTE(strData[j]) & 0xFF;//BYTE()是调用 BYTE 的构造函数
 		}
 		if (sum == sSum) {
-			nSize = nLength;//head2 length4 data...
+			nSize = i;//head2 length4 data...
 			return;
 		}
 		nSize = 0;//表示没有解析到
@@ -81,7 +81,7 @@ public:
 		}
 		return*this;
 	}
-	int size() {//包数据的大小
+	int Size() {//包数据的大小
 		return nLength + 6;
 	}
 	const char* Data() {
@@ -120,7 +120,7 @@ typedef struct file_info {
 	file_info() {
 		IsInvalid = FALSE;
 		IsDirectory = -1;
-		BOOL HasNext = TRUE;
+		HasNext = TRUE;
 		memset(szFileName, 0, sizeof(szFileName));
 	}
 	BOOL IsInvalid;//是否有效
@@ -131,6 +131,7 @@ typedef struct file_info {
 }FILEINFO, * PFILEINFO;
 
 std::string GetErrInfo(int wsaErrCode);
+void Dump(BYTE* pData, size_t nSize);
 
 class CClientSocket {
 public:
@@ -165,24 +166,28 @@ public:
 
 	int DealCommand() {//接收服务端发来的数据，并且将数据放入缓冲区m_packet
 		if (m_sock == -1)return -1;
+
 		char* buffer = m_buffer.data();
-		memset(buffer, 0, BUFFER_SIZE);
-		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
+		static size_t index = 0; //累计的未处理数据长度,解析失败累计数据
+
 		while (true) {
 			size_t len = recv(m_sock, buffer + index, BUFFER_SIZE - index, 0);
 			TRACE("client len = %d\r\n", len);
-			if (len <= 0) {
+			if ((len <= 0) && (index==0)) {
 				return -1;
 			}
+			//Dump((BYTE*)buffer, len);
 			index += len;// 更新总未处理数据长度
 			len = index;
+			//TRACE("buffer = %s\r\n", strlen(buffer));
 			m_packet = CPacket((BYTE*)buffer, len);
 			if (len > 0) {
-				memmove(buffer, buffer + len, BUFFER_SIZE - len);
+				memmove(buffer, buffer + len, index - len);
 				index -= len;
 				return m_packet.sCmd;
 			}
 		}
+		Dump((BYTE*)&m_packet, m_packet.Size());
 		return -1;
 	}
 
@@ -193,7 +198,7 @@ public:
 	bool Send(CPacket& pack) {
 		TRACE("m_sock = %d\r\n", m_sock);
 		if (m_sock == -1) return false;
-		return send(m_sock, pack.Data(), pack.size(), 0) > 0;
+		return send(m_sock, pack.Data(), pack.Size(), 0) > 0;
 	}
 	bool GetFilePath(std::string& strPath) {
 		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))
@@ -231,6 +236,7 @@ private:
 			exit(0);
 		}
 		m_buffer.resize(BUFFER_SIZE);
+		memset(m_buffer.data(), 0, BUFFER_SIZE);
 	}
 	~CClientSocket() {
 		WSACleanup();

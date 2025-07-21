@@ -22,6 +22,7 @@ CWinApp theApp;
 
 using namespace std;
 void Dump(BYTE* pData, size_t nSize) {
+	OutputDebugStringA("Control Dump Start:\r\n");
 	std::string strOut;
 	for (size_t i = 0; i < nSize; i++) {
 		char buf[8] = "";
@@ -31,18 +32,21 @@ void Dump(BYTE* pData, size_t nSize) {
 	}
 	strOut += "\n";
 	OutputDebugStringA(strOut.c_str());//Windows API 提供的调试输出函数，用于在 ​调试器​（如 Visual Studio 的“输出窗口”）或 ​调试工具​（如 DebugView）中打印字符串信息
+	OutputDebugStringA("Control Dump End!\r\n");
 }
 
 int MakeDriverInfo() {//1==>A 2==>B 3==>C... 26==>Z
 	std::string result;
 	for (int i = 1; i <= 26; i++) {
-		if (_chdrive(i) == 0) {//_chdrive()改变change当前驱动器,失败返回0,成功说明驱动存在
+		if (_chdrive(i) == 0) { //_chdrive()改变change当前驱动器,失败返回0,成功说明驱动存在
 			if (result.size() > 0)
 				result += ',';
 			result += 'A' + i - 1;
 		}
 	}
+	result += ',';
 	OutputDebugStringA(result.c_str());
+	OutputDebugStringA("\r\n");
 	CPacket pack(1, (BYTE*)result.c_str(), result.size()); //打包
 	Dump((BYTE*)pack.Data(), pack.Size());
 	CServerSocket::getInstance()->Send(pack);
@@ -78,6 +82,7 @@ int MakeDirectoryInfo() {
 		CServerSocket::getInstance()->Send(pack);
 		return -3;
 	}
+	//int count = 0;
 	do {
 		FILEINFO finfo;
 		finfo.IsDirectory = (fdata.attrib & _A_SUBDIR) != 0;
@@ -85,11 +90,14 @@ int MakeDirectoryInfo() {
 		TRACE("%s\r\n", finfo.szFileName);
 		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
 		CServerSocket::getInstance()->Send(pack);
-	} while (!_findnext(hfind, &fdata));
+		//count++;
+	} while (!_findnext(hfind, &fdata)); 
+	//TRACE("Server: count = [%d]\r\n", count);
 	//发送信息到控制端
 	FILEINFO finfo;
 	finfo.HasNext = FALSE;
 	CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
+	//Dump((BYTE*)&pack,pack.Size());
 	CServerSocket::getInstance()->Send(pack);
 	return 0;
 }
@@ -125,7 +133,7 @@ int DownloadFile() {
 		do {
 			rlen = fread(buffer, 1, 1024, pFile);//返回成功读取的数据项数量
 			CPacket pack(4, (BYTE*)buffer, rlen);
-			CServerSocket::getInstance()->Send(pack);
+			CServerSocket::getInstance()->Send(pack.Data(),pack.Size());
 		} while (rlen >= 1024);
 		fclose(pFile);
 	}
