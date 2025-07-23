@@ -237,12 +237,15 @@ int SendScreen() {
 	int nBitPerPixel = GetDeviceCaps(hScreen, BITSPIXEL);//获取设备的属性(设备,属性) //24位也叫真色彩 ARGB8888 32bit / RGB888 24bit / RGB565 /RGB444
 	int nWidth = GetDeviceCaps(hScreen, HORZRES);
 	int nHeight = GetDeviceCaps(hScreen, VERTRES);
+	// 创建图像对象，指定宽度、高度和位深度
 	screen.Create(nWidth, nHeight, nBitPerPixel);
+	// 从屏幕设备上下文复制图像到 CImage 对象
 	BitBlt(screen.GetDC(), 0, 0, 1920, 1080, hScreen, 0, 0, SRCCOPY);
-	ReleaseDC(NULL, hScreen);
-	HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);
+	ReleaseDC(NULL, hScreen);// 释放屏幕设备上下文
+	HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);// 分配全局内存
 	if (hMem == NULL)return -1;
 	IStream* pStream = NULL;
+	// 创建流以保存图像
 	HRESULT ret = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
 
 	if (ret == S_OK) {

@@ -11,6 +11,7 @@
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
+#include "CWatchDialog.h"
 
 
 // 用于应用程序“关于”菜单项的 CAboutDlg 对话框
@@ -97,6 +98,8 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_COMMAND(ID_DELETE_FILE, &CRemoteClientDlg::OnDeleteFile)
 	ON_COMMAND(ID_RUN_FILE, &CRemoteClientDlg::OnRunFile)
 	ON_MESSAGE(WM_SEND_PACKET, &CRemoteClientDlg::OnSendPacket)//注册消息③,WM_SEND_PACKET对应的处理函数是OnSendPacket()
+	ON_BN_CLICKED(IDC_BTN_START_WATCH, &CRemoteClientDlg::OnBnClickedBtnStartWatch)
+	ON_WM_TIMER()
 END_MESSAGE_MAP()
 
 
@@ -281,12 +284,25 @@ void CRemoteClientDlg::threadWatchData() {
 		if (ret) {
 			int cmd = pClient->DealCommand();//拿数据
 			if (cmd == 6) {
-				if (!m_isFull) {
+				if (!m_isFull) {//更新数据到缓存
 					BYTE* pData = (BYTE*)pClient->GetPacket().strData.c_str();
-					//TODO:存入CImage
-					m_isFull = true;
+					HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);//申请全局内存
+					if (hMem==nullptr){
+						TRACE(_T("内存不足了!"));
+						Sleep(1);
+						continue;
+					}
+					IStream* pStream = nullptr;
+					HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
+					if (hRet == S_OK) {
+						ULONG length{0};
+						pStream->Write(pData,pClient->GetPacket().strData.size(), &length);
+						LARGE_INTEGER bg = { 0 };
+						pStream->Seek(bg, STREAM_SEEK_SET, NULL);//跳转到流的开头
+						m_image.Load(pStream);
+						m_isFull = true;
+					}
 				}
-				
 			}
 		}
 		else {
@@ -484,4 +500,17 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {
 	CString strFile = (LPCSTR)lParam;
 	int ret = SendCommandPacket(wParam>>1, wParam &1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
 	return ret;
+}
+
+void CRemoteClientDlg::OnBnClickedBtnStartWatch() {
+	_beginthread(CRemoteClientDlg::threadEntryForWatchData, 0, this);
+	//GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
+	CWatchDialog dlg(this);
+	dlg.DoModal();
+}
+
+void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent) {
+	// TODO: 在此添加消息处理程序代码和/或调用默认值
+
+	CDialogEx::OnTimer(nIDEvent);
 }
