@@ -274,41 +274,38 @@ void CRemoteClientDlg::threadEntryForWatchData(void* arg) {
 }
 
 void CRemoteClientDlg::threadWatchData() {
+	Sleep(50);
 	CClientSocket* pClient = nullptr;
 	do {
 		pClient = CClientSocket::getInstance();
-	} while (pClient==nullptr);
+	} while (pClient == nullptr);
 	for (;;) {//等价于while(true)
-		CPacket pack(6, NULL, 0);
-		bool ret=pClient->Send(pack);
-		if (ret) {
-			int cmd = pClient->DealCommand();//拿数据
-			if (cmd == 6) {
-				if (!m_isFull) {//更新数据到缓存
-					BYTE* pData = (BYTE*)pClient->GetPacket().strData.c_str();
-					HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);//申请全局内存
-					if (hMem==nullptr){
-						TRACE(_T("内存不足了!"));
-						Sleep(1);
-						continue;
-					}
-					IStream* pStream = nullptr;
-					HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
-					if (hRet == S_OK) {
-						ULONG length{0};
-						pStream->Write(pData,pClient->GetPacket().strData.size(), &length);
-						LARGE_INTEGER bg = { 0 };
-						pStream->Seek(bg, STREAM_SEEK_SET, NULL);//跳转到流的开头
-						m_image.Load(pStream);
-						m_isFull = true;
-					}
+		if (!m_isFull) {//更新数据到缓存
+			int ret = SendMessage(WM_SEND_PACKET, 6 << 1 | 1);
+			if (ret == 6) {
+				BYTE* pData = (BYTE*)pClient->GetPacket().strData.c_str();
+				HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);//申请全局内存
+				if (hMem == nullptr) {
+					TRACE("内存不足了!");
+					Sleep(1);
+					continue;
+				}
+				IStream* pStream = nullptr;
+				HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
+				if (hRet == S_OK) {
+					ULONG length{ 0 };
+					pStream->Write(pData, pClient->GetPacket().strData.size(), &length);
+					LARGE_INTEGER bg = { 0 };
+					pStream->Seek(bg, STREAM_SEEK_SET, NULL);//跳转到流的开头
+					m_image.Load(pStream);
+					m_isFull = true;
 				}
 			}
+			else {
+				Sleep(1);
+			}
 		}
-		else {
-			Sleep(1);
-		}
-		
+		else Sleep(1);
 	}
 }
 
@@ -360,14 +357,14 @@ void CRemoteClientDlg::threadDownFile() {
 					break;
 				}
 				CPacket packet(pClient->GetPacket());
-				size_t t=fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
+				size_t t = fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
 				nCount += pClient->GetPacket().strData.size();
 			}
 		} while (false);
 		fclose(pFile);
 		pClient->CloseSocket();
 	}
-	else if(result == IDCANCEL){
+	else if (result == IDCANCEL) {
 		m_dlgStatus.ShowWindow(SW_HIDE);
 		EndWaitCursor();
 		MessageBox(_T("已取消下载文件!"), _T("提示!"), MB_OK);
@@ -401,7 +398,7 @@ void CRemoteClientDlg::LoadFileCurrent() {
 void CRemoteClientDlg::LoadFileFinfo() {
 	TRACE("加载文件信息\r\n");
 	CPoint ptMouse;//声明一个 CPoint 对象 ptMouse，用于存储鼠标的坐标
- 	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
+	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
 	m_Tree.ScreenToClient(&ptMouse);//将 ptMouse 中的屏幕坐标转换为树控件的坐标
 	HTREEITEM hTreeSelected = m_Tree.HitTest(ptMouse, 0);//检测在指定坐标处是否有树项被点击,返回一个HTREEITEM类型的值，表示在该鼠标位置上所对应的树项。如果该位置没有任何树项，返回值将为NULL
 	if (hTreeSelected == NULL)//如果啥也没点到,直接返回
@@ -464,11 +461,9 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult) {
 	menu.LoadMenu(IDR_MENU_RCLICK);
 	CMenu* pPupup = menu.GetSubMenu(0);
 	if (pPupup != NULL) { //如果子菜单存在，使用 TrackPopupMenu 方法在鼠标点击的位置显示菜单。TPM_LEFTALIGN 表示菜单左对齐，TPM_RIGHTBUTTON 表示这是由右键点击触发的菜单。
-		pPupup->TrackPopupMenu(TPM_LEFTALIGN|TPM_RIGHTBUTTON,ptMouse.x,ptMouse.y,this);
+		pPupup->TrackPopupMenu(TPM_LEFTALIGN | TPM_RIGHTBUTTON, ptMouse.x, ptMouse.y, this);
 	}
 }
-
-
 
 void CRemoteClientDlg::OnDeleteFile() {
 	HTREEITEM hSelected = m_Tree.GetSelectedItem();
@@ -495,22 +490,33 @@ void CRemoteClientDlg::OnRunFile() {
 	}
 }
 
-LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {
-	// ④ 实现消息处理函数
-	CString strFile = (LPCSTR)lParam;
-	int ret = SendCommandPacket(wParam>>1, wParam &1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实现消息处理函数
+	int ret{ 0 };
+	int cmd = wParam >> 1;
+	switch (cmd) {
+	case 4: {
+		CString strFile = (LPCSTR)lParam;
+		ret = SendCommandPacket(cmd, wParam & 1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+		break;
+	}
+	case 6: {
+		ret = SendCommandPacket(cmd, wParam & 1);
+		break;
+	}
+	default:
+		ret = -1;
+	}
 	return ret;
 }
 
 void CRemoteClientDlg::OnBnClickedBtnStartWatch() {
+	CWatchDialog dlg(this);//先显示CWatchDialog这个框
 	_beginthread(CRemoteClientDlg::threadEntryForWatchData, 0, this);
 	//GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
-	CWatchDialog dlg(this);
 	dlg.DoModal();
 }
 
 void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent) {
 	// TODO: 在此添加消息处理程序代码和/或调用默认值
-
 	CDialogEx::OnTimer(nIDEvent);
 }

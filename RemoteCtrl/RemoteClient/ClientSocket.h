@@ -3,7 +3,7 @@
 #include "framework.h"
 #include <string>
 #include <vector>
-#define BUFFER_SIZE 4096
+#define BUFFER_SIZE 4096000
 
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
@@ -34,7 +34,7 @@ public:
 		strData = pack.strData;
 		sSum = pack.sSum;
 	}
-	CPacket(const BYTE* pData, size_t& nSize) {//解包 为什么用BYTE
+	CPacket(const BYTE* pData, size_t& nSize) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
 		size_t i = 0;
 		for (; i < nSize; i++) {
 			if (*(WORD*)(pData + i) == 0xFEFF) {
@@ -173,13 +173,13 @@ public:
 		while (true) {
 			size_t len = recv(m_sock, buffer + index, BUFFER_SIZE - index, 0);
 			TRACE("client len = %d\r\n", len);
-			if ((len <= 0) && (index==0)) {
+			if ((len <= 0) && (index <= 0)){
+			//if ((len <= 0) && (index==0)) {
 				return -1;
 			}
 			//Dump((BYTE*)buffer, len);
 			index += len;// 更新总未处理数据长度
 			len = index;
-			//TRACE("buffer = %s\r\n", strlen(buffer));
 			m_packet = CPacket((BYTE*)buffer, len);
 			if (len > 0) {
 				memmove(buffer, buffer + len, index - len);
@@ -187,7 +187,7 @@ public:
 				return m_packet.sCmd;
 			}
 		}
-		Dump((BYTE*)&m_packet, m_packet.Size());
+		//Dump((BYTE*)&m_packet, m_packet.Size());
 		return -1;
 	}
 
