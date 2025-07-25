@@ -5,6 +5,9 @@
 #include <vector>
 #define BUFFER_SIZE 4096000
 
+std::string GetErrInfo(int wsaErrCode);
+void Dump(BYTE* pData, size_t nSize);
+
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
 
@@ -17,7 +20,8 @@ public:
 		sCmd = nCmd;
 		if (nSize > 0) {
 			strData.resize(nSize);
-			memcpy((void*)strData.c_str(), pData, nSize);
+			//memcpy((void*)strData.c_str(), pData, nSize);
+			memcpy(&strData[0], pData, nSize);  // ? 安全：修改 std::string 内容
 		}
 		else {
 			strData.clear();//全部清空字符串内容
@@ -113,7 +117,7 @@ typedef struct MouseEvent {
 	}
 	WORD nAction;//点击\移动\双击
 	WORD nButton;//左键\右键\中键
-	POINT ptXY;//坐标
+	POINT ptXY;//坐标 是Win32 Api, CPoint是MFC类
 }MOUSEEV, * PMOUSEEV;
 
 typedef struct file_info {
@@ -129,9 +133,6 @@ typedef struct file_info {
 	char szFileName[256];//文件名
 
 }FILEINFO, * PFILEINFO;
-
-std::string GetErrInfo(int wsaErrCode);
-void Dump(BYTE* pData, size_t nSize);
 
 class CClientSocket {
 public:

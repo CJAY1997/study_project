@@ -451,7 +451,7 @@ void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左�
 void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult) {
 	LPNMITEMACTIVATE pNMItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
 	*pResult = 0;
-	CPoint ptMouse, ptList;
+	CPoint ptMouse, ptList;//ptMouse多余?
 	GetCursorPos(&ptMouse);
 	ptList = ptMouse;
 	m_List.ScreenToClient(&ptList);

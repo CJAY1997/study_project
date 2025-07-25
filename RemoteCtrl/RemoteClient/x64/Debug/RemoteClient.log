@@ -1,0 +1,147 @@
+﻿  pch.cpp
+  ClientSocket.cpp
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(16,1): warning C4267: “=”: 从“size_t”转换到“DWORD”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): message : 尝试匹配参数列表“(const char [21])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): message : 尝试匹配参数列表“(const char [9])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(174,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(196,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+  CWatchDialog.cpp
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(16,1): warning C4267: “=”: 从“size_t”转换到“DWORD”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): message : 尝试匹配参数列表“(const char [21])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): message : 尝试匹配参数列表“(const char [9])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(174,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(196,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+  RemoteClient.cpp
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(16,1): warning C4267: “=”: 从“size_t”转换到“DWORD”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): message : 尝试匹配参数列表“(const char [21])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): message : 尝试匹配参数列表“(const char [9])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(174,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(196,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+  RemoteClientDlg.cpp
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(16,1): warning C4267: “=”: 从“size_t”转换到“DWORD”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(155,1): message : 尝试匹配参数列表“(const char [21])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(160,1): message : 尝试匹配参数列表“(const char [9])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(174,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(196,1): warning C4267: “参数”: 从“size_t”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(72,72): error C2664: “int atoi(const char *)”: 无法将参数 1 从“LPCTSTR”转换为“const char *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(72,56): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0\ucrt\stdlib.h(451,62): message : 参见“atoi”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(72,73): error C2660: “CClientSocket::InitSocket”: 函数不接受 1 个参数
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(145,7): message : 参见“CClientSocket::InitSocket”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(74,41): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(74,41): message : 尝试匹配参数列表“(const char [16])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(201,72): error C2664: “int atoi(const char *)”: 无法将参数 1 从“LPCTSTR”转换为“const char *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(201,56): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0\ucrt\stdlib.h(451,62): message : 参见“atoi”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(201,73): error C2660: “CClientSocket::InitSocket”: 函数不接受 1 个参数
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\ClientSocket.h(145,7): message : 参见“CClientSocket::InitSocket”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(203,41): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(203,41): message : 尝试匹配参数列表“(const char [16])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(229,70): error C2664: “HTREEITEM CTreeCtrl::InsertItem(LPCTSTR,HTREEITEM,HTREEITEM)”: 无法将参数 1 从“const _Elem *”转换为“LPCTSTR”
+          with
+          [
+              _Elem=char
+          ]
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(229,48): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxcmn.h(921,12): message : 参见“CTreeCtrl::InsertItem”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(284,12): warning C4244: “初始化”: 从“LRESULT”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(297,72): warning C4267: “参数”: 从“size_t”转换到“ULONG”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(324,13): warning C4244: “初始化”: 从“INT_PTR”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(326,47): error C2664: “FILE *fopen(const char *,const char *)”: 无法将参数 1 从“CString”转换为“const char *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(326,38): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0\ucrt\stdio.h(213,28): message : 参见“fopen”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(328,50): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(328,50): message : 尝试匹配参数列表“(const char [22])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(335,3): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(335,21): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(339,77): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(339,62): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(339,12): warning C4244: “初始化”: 从“LRESULT”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(341,48): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(341,48): message : 尝试匹配参数列表“(const char [20])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(355,36): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(355,36): message : 尝试匹配参数列表“(const char [11])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(382,63): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(382,48): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(382,84): error C2664: “int CRemoteClientDlg::SendCommandPacket(int,bool,BYTE *,size_t)”: 无法将参数 3 从“int”转换为“BYTE *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(382,82): message : 从整型强制转换为指针类型要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(68,23): message : 参见“CRemoteClientDlg::SendCommandPacket”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(388,42): error C2664: “int CListCtrl::InsertItem(int,LPCTSTR)”: 无法将参数 2 从“char [256]”转换为“LPCTSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(388,30): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxcmn.h(494,6): message : 参见“CListCtrl::InsertItem”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(411,63): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(411,48): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(411,84): error C2664: “int CRemoteClientDlg::SendCommandPacket(int,bool,BYTE *,size_t)”: 无法将参数 3 从“int”转换为“BYTE *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(411,82): message : 从整型强制转换为指针类型要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(68,23): message : 参见“CRemoteClientDlg::SendCommandPacket”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(425,82): error C2664: “HTREEITEM CTreeCtrl::InsertItem(LPCTSTR,HTREEITEM,HTREEITEM)”: 无法将参数 1 从“char [256]”转换为“LPCTSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(425,45): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxcmn.h(921,12): message : 参见“CTreeCtrl::InsertItem”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(426,41): error C2664: “HTREEITEM CTreeCtrl::InsertItem(LPCTSTR,HTREEITEM,HTREEITEM)”: 无法将参数 1 从“const char [1]”转换为“LPCTSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(426,22): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxcmn.h(921,12): message : 参见“CTreeCtrl::InsertItem”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(429,42): error C2664: “int CListCtrl::InsertItem(int,LPCTSTR)”: 无法将参数 2 从“char [256]”转换为“LPCTSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(429,30): message : 与指向的类型无关；强制转换要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxcmn.h(494,6): message : 参见“CListCtrl::InsertItem”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(474,61): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(474,46): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(474,82): error C2664: “int CRemoteClientDlg::SendCommandPacket(int,bool,BYTE *,size_t)”: 无法将参数 3 从“int”转换为“BYTE *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(474,80): message : 从整型强制转换为指针类型要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(68,23): message : 参见“CRemoteClientDlg::SendCommandPacket”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(476,51): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(476,51): message : 尝试匹配参数列表“(const char [23])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(487,61): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(487,46): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(487,82): error C2664: “int CRemoteClientDlg::SendCommandPacket(int,bool,BYTE *,size_t)”: 无法将参数 3 从“int”转换为“BYTE *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(487,80): message : 从整型强制转换为指针类型要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(68,23): message : 参见“CRemoteClientDlg::SendCommandPacket”的声明
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(489,51): error C2665: “AfxMessageBox”: 2 个重载中没有一个可以转换所有参数类型
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6549,12): message : 可能是“int AfxMessageBox(UINT,UINT,UINT)”
+C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.29.30133\atlmfc\include\afxwin.h(6547,12): message : 或    “int AfxMessageBox(LPCTSTR,UINT,UINT)”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(489,51): message : 尝试匹配参数列表“(const char [23])”时
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(495,10): warning C4244: “初始化”: 从“WPARAM”转换到“int”，可能丢失数据
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(498,35): error C2440: “初始化”: 无法从“LPCSTR”转换为“ATL::CStringT<wchar_t,StrTraitMFC<wchar_t,ATL::ChTraitsCRT<wchar_t>>>”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(498,35): message : class“ATL::CStringT<wchar_t,StrTraitMFC<wchar_t,ATL::ChTraitsCRT<wchar_t>>>”的构造函数声明为“explicit”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(499,66): error C2440: “类型强制转换”: 无法从“CString”转换为“LPCSTR”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(499,51): message : 没有可用于执行该转换的用户定义的转换运算符，或者无法调用该运算符
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(499,87): error C2664: “int CRemoteClientDlg::SendCommandPacket(int,bool,BYTE *,size_t)”: 无法将参数 3 从“int”转换为“BYTE *”
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(499,85): message : 从整型强制转换为指针类型要求 reinterpret_cast、C 样式强制转换或函数样式强制转换
+C:\Users\CJAY\Desktop\study_project\RemoteCtrl\RemoteClient\RemoteClientDlg.cpp(68,23): message : 参见“CRemoteClientDlg::SendCommandPacket”的声明
+  StatusDlg.cpp
+  正在生成代码...
