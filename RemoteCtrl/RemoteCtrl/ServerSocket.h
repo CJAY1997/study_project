@@ -217,7 +217,7 @@ public:
 	}
 	bool GetMouseEvent(MOUSEEV& mouse) {
 		if (m_packet.sCmd == 5) {
-			memcpy(&mouse, m_packet.strData.c_str(), sizeof(MOUSEEV));//??
+			memcpy((void*)&mouse, m_packet.strData.c_str(), sizeof(MOUSEEV));//??
 			return true;
 		}
 		return false;

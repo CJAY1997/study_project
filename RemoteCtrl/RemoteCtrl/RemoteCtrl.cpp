@@ -115,14 +115,14 @@ int DownloadFile() {
 	std::string strPath;
 	CServerSocket::getInstance()->GetFilePath(strPath);
 	long long data{};
-	FILE* pFile = NULL;
+	FILE* pFile = nullptr;
 	errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");//1.使用fopen的话.属性-C/C++预处理器加上_CRT_SECURE宏 2.#pragma warning(disable:4996)
-	if (err != 0 || pFile == NULL) {//打开文件失败则发送空
+	if (err != 0 || pFile == nullptr) {//打开文件失败则发送空
 		CPacket pack(4, (BYTE*)&data, 8);
 		CServerSocket::getInstance()->Send(pack);
 		return -1;
 	}
-	if (pFile != NULL) {
+	if (pFile != nullptr) {
 		fseek(pFile, 0, SEEK_END);//fseek 函数用于移动文件指针的位置
 		data = _ftelli64(pFile);//_ftelli64 函数用于获取当前文件指针的位置，返回值为当前指针到文件开头的字节数。
 		CPacket head(4, (BYTE*)&data, 8);
@@ -177,10 +177,12 @@ int MouseEvent() {
 		default:
 			break;
 		}
+		TRACE("mouse event : %08X  X:%d Y:%d\r\n", nFlags, mouse.ptXY.x, mouse.ptXY.y);
 		switch (nFlags) {
 		case 0x21://左键双击
 			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
-			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 
+				GetMessageExtraInfo());
 		case 0x11://左键单击
 			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());// 鼠标事件的类型,移动的 X 坐标, 移动的 Y 坐标, 滚动量或其他数据(通常为120代表滚动一格), 额外信息,mouse_event() 已被 SendInput() 函数取代，后者提供了更强大的功能和更高的精度,GetMessageExtraInfo()获取额外信息,如win\alt\shift\ctrl键信息等,发送到当前窗口
 			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
@@ -189,7 +191,8 @@ int MouseEvent() {
 			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
 			break;
 		case 0x81://左键放开
-			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 
+				GetMessageExtraInfo());
 			break;
 		case 0x22://右键双击
 			mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
@@ -289,7 +292,7 @@ unsigned _stdcall threadLockDlg(void* arg) {
 	rect.right = GetSystemMetrics(SM_CXFULLSCREEN);
 	rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);
 	rect.bottom = LONG(rect.bottom*1.03);
-	TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
+	//TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
 	dlg.MoveWindow(rect);
 	//窗口置顶
 	//dlg.SetWindowPos(&dlg.wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);

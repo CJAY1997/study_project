@@ -3,7 +3,7 @@
 #include "framework.h"
 #include <string>
 #include <vector>
-#define BUFFER_SIZE 4096000
+#define BUFFER_SIZE 2048000
 
 std::string GetErrInfo(int wsaErrCode);
 void Dump(BYTE* pData, size_t nSize);

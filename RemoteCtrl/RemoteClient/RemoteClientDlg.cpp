@@ -34,12 +34,11 @@ protected:
 	DECLARE_MESSAGE_MAP()
 };
 
-CAboutDlg::CAboutDlg() : CDialogEx(IDD_ABOUTBOX)
-{
+CAboutDlg::CAboutDlg() : CDialogEx(IDD_ABOUTBOX) {
+
 }
 
-void CAboutDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CAboutDlg::DoDataExchange(CDataExchange* pDX) {
 	CDialogEx::DoDataExchange(pDX);
 }
 
@@ -65,8 +64,7 @@ void CRemoteClientDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_LIST_FILE, m_List);
 }
 
-int CRemoteClientDlg::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength)
-{
+int CRemoteClientDlg::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength) {
 	UpdateData();//用于在对话框与关联的控件之间进行数据交换。调用它可以将控件的内容更新到成员变量，或将成员变量的值更新到控件。
 	CClientSocket* pClient = CClientSocket::getInstance();
 	bool ret = pClient->InitSocket(m_server_address, atoi((LPCTSTR)m_nPort));
@@ -76,9 +74,9 @@ int CRemoteClientDlg::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, 
 	}
 	CPacket pack(nCmd, pData, nLength);
 	ret = pClient->Send(pack);
-	TRACE("Send ret = %d\r\n", ret);
+	TRACE("Send Result = %d\r\n", ret);
 	int cmd = pClient->DealCommand();
-	TRACE("Ack = %d\r\n", cmd);
+	TRACE("Ack Cmd = %d\r\n", cmd);
 	if (bAutoClose) {
 		pClient->CloseSocket();
 	}
@@ -497,6 +495,10 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实
 	case 4: {
 		CString strFile = (LPCSTR)lParam;
 		ret = SendCommandPacket(cmd, wParam & 1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+		break;
+	}
+	case 5: {//鼠标操作
+		ret = SendCommandPacket(cmd, wParam & 1,(BYTE*)lParam,sizeof(MOUSEEV));
 		break;
 	}
 	case 6: {
