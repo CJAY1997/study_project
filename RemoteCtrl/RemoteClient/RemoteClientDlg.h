@@ -31,6 +31,7 @@ public:
 private:
 	CImage m_image;//缓存
 	bool m_isFull;//缓存是否有数据 true表示有缓存数据 false表示没有缓存数据
+	bool m_isClosed;//监视是否关闭
 private:
 	static void threadEntryForWatchData(void* arg);//线程入口函数：线程入口函数必须是非成员函数或静态成员函数。由于线程创建时不会有 this 指针，使用 static 允许您定义一个成员函数，而不需要实例化对象。静态函数不能使用this指针
 	void threadWatchData(); //成员函数能使用this指针

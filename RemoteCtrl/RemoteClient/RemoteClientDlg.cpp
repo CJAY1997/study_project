@@ -100,7 +100,6 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_WM_TIMER()
 END_MESSAGE_MAP()
 
-
 // CRemoteClientDlg 消息处理程序
 
 BOOL CRemoteClientDlg::OnInitDialog()
@@ -133,7 +132,9 @@ BOOL CRemoteClientDlg::OnInitDialog()
 
 	// TODO: 在此添加额外的初始化代码
 	UpdateData();//将控件中的数据更新到成员变量
-	m_server_address = 0x7F000001;//127.0.0.1
+	//m_server_address = 0x7F000001;//127.0.0.1
+	m_server_address = 0xC0A8021E;//192.168.2.20
+	//m_server_address = 0xC0A8026A;//192.168.2.106
 	m_nPort = _T("9527");
 	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性
 	m_dlgStatus.Create(IDD_DLG_STATUS, this);
@@ -194,7 +195,7 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 void CRemoteClientDlg::OnBnClickedBtnTest()
 {
 	UpdateData();
-	m_server_address;
+	//m_server_address;
 	CClientSocket* pClient = CClientSocket::getInstance();
 	bool ret = pClient->InitSocket(m_server_address, atoi((LPCTSTR)m_nPort));
 	if (!ret) {
@@ -271,13 +272,13 @@ void CRemoteClientDlg::threadEntryForWatchData(void* arg) {
 	_endthread();
 }
 
-void CRemoteClientDlg::threadWatchData() {
+void CRemoteClientDlg::threadWatchData() {//可能存在异步问题,导致程序崩溃
 	Sleep(50);
 	CClientSocket* pClient = nullptr;
 	do {
 		pClient = CClientSocket::getInstance();
 	} while (pClient == nullptr);
-	for (;;) {//等价于while(true)
+	while(!m_isClosed) {
 		if (!m_isFull) {//更新数据到缓存
 			int ret = SendMessage(WM_SEND_PACKET, 6 << 1 | 1);
 			if (ret == 6) {
@@ -295,6 +296,7 @@ void CRemoteClientDlg::threadWatchData() {
 					pStream->Write(pData, pClient->GetPacket().strData.size(), &length);
 					LARGE_INTEGER bg = { 0 };
 					pStream->Seek(bg, STREAM_SEEK_SET, NULL);//跳转到流的开头
+					if ((HBITMAP)m_image!=NULL) m_image.Destroy();
 					m_image.Load(pStream);
 					m_isFull = true;
 				}
@@ -512,10 +514,14 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实
 }
 
 void CRemoteClientDlg::OnBnClickedBtnStartWatch() {
+	m_isClosed = false;
 	CWatchDialog dlg(this);//先显示CWatchDialog这个框
-	_beginthread(CRemoteClientDlg::threadEntryForWatchData, 0, this);
-	//GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
+	HANDLE hThread = (HANDLE)_beginthread(CRemoteClientDlg::threadEntryForWatchData, 0, this);//_beginthread成功创建线程，返回线程句柄（可转换为 HANDLE 用于系统API）
+	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
 	dlg.DoModal();
+	m_isClosed = true;
+	WaitForSingleObject(hThread, 500);// 等待线程结束（需将 uintptr_t 转换为 HANDLE）
+	//??为什么要等待线程结束
 }
 
 void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent) {

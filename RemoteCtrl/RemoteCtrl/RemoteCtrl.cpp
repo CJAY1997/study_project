@@ -111,6 +111,7 @@ int RunFile() {
 	return 0;
 }
 //#pragma warning(disable:4996)  /fopen sprintf strcpy strstr 会在Linux下报这个警告
+
 int DownloadFile() {
 	std::string strPath;
 	CServerSocket::getInstance()->GetFilePath(strPath);
@@ -235,33 +236,38 @@ int MouseEvent() {
 }
 
 int SendScreen() {
-	CImage screen;//适合Windows GDI global device interface全局设备接口
-	HDC hScreen = ::GetDC(NULL);//设备上下文:如显示器(设备)和显示器所有的设置(上下文)
+	//获取整个屏幕的设备上下文(DC)设备上下文适合Windows GDI global device interface全局设备接口,DC:如显示器(设备)和显示器所有的设置(上下文)
+	CImage screen;//创建CImage对象用于存储屏幕图像
+	HDC hScreen = ::GetDC(NULL);// // NULL表示获取主屏幕的DC
 	int nBitPerPixel = GetDeviceCaps(hScreen, BITSPIXEL);//获取设备的属性(设备,属性) //24位也叫真色彩 ARGB8888 32bit / RGB888 24bit / RGB565 /RGB444
 	int nWidth = GetDeviceCaps(hScreen, HORZRES);
 	int nHeight = GetDeviceCaps(hScreen, VERTRES);
 	// 创建图像对象，指定宽度、高度和位深度
-	screen.Create(nWidth, nHeight, nBitPerPixel);
+	screen.Create(nWidth, nHeight, nBitPerPixel);// 创建与屏幕尺寸匹配的位图
 	// 从屏幕设备上下文复制图像到 CImage 对象
-	BitBlt(screen.GetDC(), 0, 0, 1920, 1080, hScreen, 0, 0, SRCCOPY);
+	BitBlt(screen.GetDC(), 0, 0, nWidth, nHeight, hScreen, 0, 0, SRCCOPY);
 	ReleaseDC(NULL, hScreen);// 释放屏幕设备上下文
 	HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);// 分配全局内存
 	if (hMem == NULL)return -1;
 	IStream* pStream = NULL;
 	// 创建流以保存图像
-	HRESULT ret = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
+	HRESULT ret = CreateStreamOnHGlobal(hMem, TRUE, &pStream);//因CreateStream参数为TRUE，会自动释放hMem
 
 	if (ret == S_OK) {
 		screen.Save(pStream, Gdiplus::ImageFormatPNG);
+
+		// 重置流指针到起始位置
 		LARGE_INTEGER bg = { 0 };
 		pStream->Seek(bg, STREAM_SEEK_SET, NULL);
+		// 锁定内存并获取PNG数据
 		PBYTE pData = (PBYTE)GlobalLock(hMem);
 		SIZE_T nSize = GlobalSize(hMem);
+
 		CPacket pack(6, pData, nSize);
 		CServerSocket::getInstance()->Send(pack);
 		GlobalUnlock(hMem);
 	}
-
+	// 注：下方被注释的代码是性能测试逻辑，用于比较PNG/JPEG的编码速度
 	//screen.Save(_T("test2025.png"), Gdiplus::ImageFormatPNG);
   //  DWORD tick = GetTickCount64();//获取当前时间的滴答数（毫秒）
   //    for (int i = 0; i < 10; i++) {
@@ -272,8 +278,9 @@ int SendScreen() {
 		//screen.Save(_T("test2025.jpg"), Gdiplus::ImageFormatJPEG);
 		//TRACE("jpg %d\r\n", GetTickCount64() - tick);
   //  }
-	pStream->Release();
+	
 	GlobalFree(hMem);
+	pStream->Release();
 	screen.ReleaseDC();
 	return 0;
 }
