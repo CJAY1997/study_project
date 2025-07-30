@@ -507,6 +507,14 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实
 		ret = SendCommandPacket(cmd, wParam & 1);
 		break;
 	}
+	case 7: {
+		ret = SendCommandPacket(cmd, wParam & 1);
+		break;
+	}
+	case 8: {
+		ret = SendCommandPacket(cmd, wParam & 1);
+		break;
+	}
 	default:
 		ret = -1;
 	}

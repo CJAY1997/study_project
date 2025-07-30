@@ -292,41 +292,52 @@ unsigned _stdcall threadLockDlg(void* arg) {
 	TRACE("%S(%d):%d\r\n", __FUNCTION__, __LINE__, GetCurrentThreadId());
 	dlg.Create(IDD_DIALOG_INFO, NULL);
 	dlg.ShowWindow(SW_SHOW);
-	//遮蔽后台窗口
+	//1 遮蔽后台窗口
 	CRect rect;//四个值为左、上、右、下坐标
 	rect.left = 0;
 	rect.top = 0;
-	rect.right = GetSystemMetrics(SM_CXFULLSCREEN);
-	rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);
-	rect.bottom = LONG(rect.bottom*1.03);
-	//TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
-	dlg.MoveWindow(rect);
-	//窗口置顶
-	//dlg.SetWindowPos(&dlg.wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
-	//限制鼠标功能
-	ShowCursor(false); // 光标显示
-	//隐藏 Windows 系统托盘（任务栏）窗口
+	rect.right = GetSystemMetrics(SM_CXFULLSCREEN);// w1 获取屏幕宽度
+	rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);// 获取屏幕高度
+	rect.bottom = (LONG)(rect.bottom*1.03);
+	TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
+	dlg.MoveWindow(rect);//1.1 调整对话框至全屏
+	CWnd* pText = dlg.GetDlgItem(IDC_STATIC);//通过控件ID获取对话框或窗口中的子控件（如按钮、编辑框、列表框等）的指针。
+	if (pText) {
+		CRect rtText;
+		pText->GetWindowRect(rtText);
+		int nWidth = rtText.Width();//w0
+		int x = (rect.right - nWidth) / 2;
+		int nHeight = rtText.Height();//
+		int y = (rect.bottom - nHeight) / 2;
+		pText->MoveWindow(x,y,rtText.Width(),rtText.Height());
+	}
+	//1.2 窗口置顶
+	dlg.SetWindowPos(&dlg.wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+	ShowCursor(false);//2 隐藏鼠标光标
+	//3 隐藏Windows任务栏（通过查找系统托盘窗口）
 	::ShowWindow(::FindWindow(_T("Shell_trayWnd"), NULL), SW_HIDE);
 	//dlg.GetWindowRect(rect); // 将对话框的当前位置和大小填充到 rect 对象中
 	rect.left = 0;
 	rect.top = 0;
 	rect.right = 1;
 	rect.bottom = 1;
-	ClipCursor(rect); // 限制鼠标活动范围
+	ClipCursor(rect); //4 限制鼠标活动范围
 	MSG msg;
-	while (GetMessage(&msg, NULL, 0, 0)) {//函数从 消息队列 中检索消息。如果有消息，返回值为非零；如果消息队列为空，返回零。 
+	while (GetMessage(&msg, NULL, 0, 0)) {//函数从 消息队列 中检索消息。如果有消息，返回值为非零；如果消息队列为空，返回零。
 		TranslateMessage(&msg);//用于处理键盘输入。
 		DispatchMessage(&msg);//将消息发送到窗口过程以进行处理。
 		if (msg.message == WM_KEYDOWN) {
 			TRACE("msg:%08X wparam:%08x lparam:%08X\r\n", msg.message, msg.wParam, msg.lParam);
+			break;
 			//if (msg.wParam == 'Q' || msg.wParam == 'q')
-			if (msg.wParam == 0x1b) {//按下esc退出 a(0x41)
-				break;
-			}
+			//if (msg.wParam == 0x1b) {//按下esc退出 a(0x41)
+				//break;
+			//}
 		}
 	}
-	ShowCursor(true);
-	::ShowWindow(::FindWindow(_T("Shell_trayWnd"), NULL), SW_SHOW);
+	ClipCursor(NULL);//1 恢复鼠标限制
+	ShowCursor(true);//2 显示光标
+	::ShowWindow(::FindWindow(_T("Shell_trayWnd"), NULL), SW_SHOW);//3 恢复任务栏
 	dlg.DestroyWindow();
 	_endthreadex(0);
 	return 0;
@@ -347,7 +358,7 @@ int UnlockMachine() {
 	//dlg.SendMessage(WM_KEYDOWN, 0x41, 0x001E0001);
 	//::SendMessage(dlg.m_hWnd, WM_KEYDOWN, 0x41, 0x001E0001);
 	PostThreadMessage(threadID, WM_KEYDOWN, 0x41, 0x001E0001);//向指定线程发送消息
-	CPacket pack(7, NULL, 0);
+	CPacket pack(8, NULL, 0);
 	CServerSocket::getInstance()->Send(pack);
 	return 0;
 }
