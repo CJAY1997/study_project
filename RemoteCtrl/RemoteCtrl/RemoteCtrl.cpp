@@ -91,7 +91,7 @@ int MakeDirectoryInfo() {
 		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
 		CServerSocket::getInstance()->Send(pack);
 		//count++;
-	} while (!_findnext(hfind, &fdata)); 
+	} while (!_findnext(hfind, &fdata));
 	//TRACE("Server: count = [%d]\r\n", count);
 	//发送信息到控制端
 	FILEINFO finfo;
@@ -134,7 +134,7 @@ int DownloadFile() {
 		do {
 			rlen = fread(buffer, 1, 1024, pFile);//返回成功读取的数据项数量
 			CPacket pack(4, (BYTE*)buffer, rlen);
-			CServerSocket::getInstance()->Send(pack.Data(),pack.Size());
+			CServerSocket::getInstance()->Send(pack.Data(), pack.Size());
 		} while (rlen >= 1024);
 		fclose(pFile);
 	}
@@ -182,7 +182,7 @@ int MouseEvent() {
 		switch (nFlags) {
 		case 0x21://左键双击
 			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
-			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0,
 				GetMessageExtraInfo());
 		case 0x11://左键单击
 			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());// 鼠标事件的类型,移动的 X 坐标, 移动的 Y 坐标, 滚动量或其他数据(通常为120代表滚动一格), 额外信息,mouse_event() 已被 SendInput() 函数取代，后者提供了更强大的功能和更高的精度,GetMessageExtraInfo()获取额外信息,如win\alt\shift\ctrl键信息等,发送到当前窗口
@@ -192,7 +192,7 @@ int MouseEvent() {
 			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
 			break;
 		case 0x81://左键放开
-			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0,
 				GetMessageExtraInfo());
 			break;
 		case 0x22://右键双击
@@ -278,7 +278,7 @@ int SendScreen() {
 		//screen.Save(_T("test2025.jpg"), Gdiplus::ImageFormatJPEG);
 		//TRACE("jpg %d\r\n", GetTickCount64() - tick);
   //  }
-	
+
 	GlobalFree(hMem);
 	pStream->Release();
 	screen.ReleaseDC();
@@ -298,7 +298,7 @@ unsigned _stdcall threadLockDlg(void* arg) {
 	rect.top = 0;
 	rect.right = GetSystemMetrics(SM_CXFULLSCREEN);// w1 获取屏幕宽度
 	rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);// 获取屏幕高度
-	rect.bottom = (LONG)(rect.bottom*1.03);
+	rect.bottom = (LONG)(rect.bottom * 1.03);
 	TRACE("right = %d bottom = %d\r\n", rect.right, rect.bottom);
 	dlg.MoveWindow(rect);//1.1 调整对话框至全屏
 	CWnd* pText = dlg.GetDlgItem(IDC_STATIC);//通过控件ID获取对话框或窗口中的子控件（如按钮、编辑框、列表框等）的指针。
@@ -309,7 +309,7 @@ unsigned _stdcall threadLockDlg(void* arg) {
 		int x = (rect.right - nWidth) / 2;
 		int nHeight = rtText.Height();//
 		int y = (rect.bottom - nHeight) / 2;
-		pText->MoveWindow(x,y,rtText.Width(),rtText.Height());
+		pText->MoveWindow(x, y, rtText.Width(), rtText.Height());
 	}
 	//1.2 窗口置顶
 	dlg.SetWindowPos(&dlg.wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
@@ -375,7 +375,7 @@ int DeletelocalFile() {
 	CServerSocket::getInstance()->GetFilePath(strPath);
 	TCHAR sPath[MAX_PATH] = _T("");//定义宽字符数组
 	mbstowcs(sPath, strPath.c_str(), strPath.size());// 转换 std::string 到 TCHAR
-	MultiByteToWideChar(CP_ACP, 0, strPath.c_str(),strPath.size(), sPath, sizeof(sPath)/sizeof(TCHAR));
+	MultiByteToWideChar(CP_ACP, 0, strPath.c_str(), strPath.size(), sPath, sizeof(sPath) / sizeof(TCHAR));
 	DeleteFileA(strPath.c_str());
 	CPacket pack(9, NULL, 0);
 	bool ret = CServerSocket::getInstance()->Send(pack);
@@ -384,8 +384,7 @@ int DeletelocalFile() {
 }
 
 int ExcuteCommand(int nCmd) {
-	int ret{ 0 };
-	//全局的静态变量
+	int ret = 0;
 	switch (nCmd) {
 	case 1://查看磁盘分区
 		ret = MakeDriverInfo();
@@ -474,6 +473,5 @@ int main()
 		wprintf(L"错误: GetModuleHandle 失败\n");
 		nRetCode = 1;
 	}
-
 	return nRetCode;
 }
