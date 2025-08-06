@@ -4,6 +4,7 @@
 #include <map>
 #include <atlimage.h>//CImage
 #include <direct.h>
+#include "Packet.h"
 #include "ServerSocket.h"
 #include "CJAYTool.h"
 
@@ -18,10 +19,23 @@ class CCommand
 {
 public:
 	CCommand();
-	~CCommand(){};
-	int ExcuteCommand(int nCmd);
+	~CCommand() {};
+	int ExcuteCommand(int nCmd, std::list<CPacket>& lstPacket, CPacket& inPacket);
+	static void RunCommand(void* arg, int status, std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		CCommand* thiz = (CCommand*)arg;
+		if (status > 0) {
+			int ret = thiz->ExcuteCommand(status, lstPacket, inPacket);
+			if (ret != 0) {
+				TRACE("执行命令失败: %d ret=%d\r\n", status, ret);
+			}
+			thiz->ExcuteCommand(status, lstPacket, inPacket);
+		}
+		else {
+			MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态!"), _T("网络初始化失败"), MB_OK | MB_ICONERROR);
+		}
+	}
 protected:
-	typedef int (CCommand::* CMDFUNC)();//成员函数指针
+	typedef int (CCommand::* CMDFUNC)(std::list<CPacket>&, CPacket&);//成员函数指针
 	std::map<int, CMDFUNC> m_mapFunction;
 	CLockInfoDialog dlg;
 	unsigned threadID;
@@ -85,7 +99,7 @@ protected:
 		dlg.DestroyWindow();
 	}
 
-	int MakeDriverInfo(){//1==>A 2==>B 3==>C... 26==>Z
+	int MakeDriverInfo(std::list<CPacket>& lstPacket, CPacket& inPacket) {//1==>A 2==>B 3==>C... 26==>Z
 		std::string result;
 		for (int i = 1; i <= 26; i++) {
 			if (_chdrive(i) == 0) { //_chdrive()改变change当前驱动器,失败返回0,成功说明驱动存在
@@ -94,27 +108,19 @@ protected:
 				result += 'A' + i - 1;
 			}
 		}
+		lstPacket.push_back(CPacket(1, (BYTE*)result.c_str(), result.size()));
 		result += ',';
-		OutputDebugStringA(result.c_str());
-		OutputDebugStringA("\r\n");
-		CPacket pack(1, (BYTE*)result.c_str(), result.size()); //打包
-		CCJAYTool::Dump((BYTE*)pack.Data(), pack.Size());
-		CServerSocket::getInstance()->Send(pack);
+		/*OutputDebugStringA(result.c_str());
+		OutputDebugStringA("\r\n");*/
 		return 0;
 	}
 
-	int MakeDirectoryInfo() {
-		std::string strPath;
-		//std::list<FILEINFO> lstFileInfos;
-		if (CServerSocket::getInstance()->GetFilePath(strPath) == false) {
-			OutputDebugString(_T("当前的命令,不是获取文件列表,命令解析错误!!"));
-			return -1;
-		}
+	int MakeDirectoryInfo(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		std::string strPath = inPacket.strData;
 		if (_chdir(strPath.c_str()) != 0) {
 			FILEINFO finfo;
 			finfo.HasNext = FALSE;
-			CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-			CServerSocket::getInstance()->Send(pack);
+			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
 			OutputDebugString(_T("没有权限,访问目录!!"));
 			return -2;
 		}
@@ -124,163 +130,145 @@ protected:
 			OutputDebugString(_T("没有找到任何文件!!"));
 			FILEINFO finfo;
 			finfo.HasNext = FALSE;
-			CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-			CServerSocket::getInstance()->Send(pack);
+			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
 			return -3;
 		}
-		//int count = 0;
 		do {
 			FILEINFO finfo;
 			finfo.IsDirectory = (fdata.attrib & _A_SUBDIR) != 0;
 			memcpy(finfo.szFileName, fdata.name, strlen(fdata.name));
 			TRACE("%s\r\n", finfo.szFileName);
-			CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-			CServerSocket::getInstance()->Send(pack);
-			//count++;
+			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
 		} while (!_findnext(hfind, &fdata));
 		//TRACE("Server: count = [%d]\r\n", count);
 		//发送信息到控制端
 		FILEINFO finfo;
 		finfo.HasNext = FALSE;
-		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-		CServerSocket::getInstance()->Send(pack);
+		lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
 		return 0;
 	}
 
-	int RunFile() {
-		std::string strPath;
-		CServerSocket::getInstance()->GetFilePath(strPath);
+	int RunFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		std::string strPath = inPacket.strData;
 		ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL);//Windows API 中的一个关键函数，用于 ​执行外部程序、打开文件/文件夹或访问 URL (相当于双击了图标)
-		CPacket pack(3, NULL, 0);
-		CServerSocket::getInstance()->Send(pack);
+		lstPacket.push_back(CPacket(3, NULL, 0));
 		return 0;
 	}
 	//#pragma warning(disable:4996)  /fopen sprintf strcpy strstr 会在Linux下报这个警告
 
-	int DownloadFile() {
-		std::string strPath;
-		CServerSocket::getInstance()->GetFilePath(strPath);
+	int DownloadFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		std::string strPath = inPacket.strData;
 		long long data{};
 		FILE* pFile = nullptr;
 		errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");//1.使用fopen的话.属性-C/C++预处理器加上_CRT_SECURE宏 2.#pragma warning(disable:4996)
 		if (err != 0 || pFile == nullptr) {//打开文件失败则发送空
-			CPacket pack(4, (BYTE*)&data, 8);
-			CServerSocket::getInstance()->Send(pack);
+			lstPacket.push_back(CPacket(4, (BYTE*)&data, 8));
 			return -1;
 		}
 		if (pFile != nullptr) {
 			fseek(pFile, 0, SEEK_END);//fseek 函数用于移动文件指针的位置
 			data = _ftelli64(pFile);//_ftelli64 函数用于获取当前文件指针的位置，返回值为当前指针到文件开头的字节数。
-			CPacket head(4, (BYTE*)&data, 8);
-			CServerSocket::getInstance()->Send(head);
+			lstPacket.push_back(CPacket(4, (BYTE*)&data, 8));
 			fseek(pFile, 0, SEEK_SET);// 重置文件指针到开头
 			char buffer[1024]{};
 			size_t rlen{};
 			do {
 				rlen = fread(buffer, 1, 1024, pFile);//返回成功读取的数据项数量
-				CPacket pack(4, (BYTE*)buffer, rlen);
-				CServerSocket::getInstance()->Send(pack.Data(), pack.Size());
+				lstPacket.push_back(CPacket(4, (BYTE*)buffer, rlen));
 			} while (rlen >= 1024);
 			fclose(pFile);
 		}
-		CPacket pack(4, NULL, 0);//收到空代表结尾
-		CServerSocket::getInstance()->Send(pack);
+		lstPacket.push_back(CPacket(4, NULL, 0));//收到空代表结尾
 		return 0;
 	}
 
-	int MouseEvent() {
-		MOUSEEV mouse;//可以用枚举优化
-		if (CServerSocket::getInstance()->GetMouseEvent(mouse)) {
-			DWORD nFlags = 0;
-			switch (mouse.nButton) {//为什么用1248,因为二进制代表第1234个比特位
-			case 0://左键
-				nFlags = 1;
-				break;
-			case 1://右键
-				nFlags = 2;
-				break;
-			case 2://中键
-				nFlags = 4;
-				break;
-			case 4://没有按键
-				nFlags = 8;
-				break;
-			}
-			if (nFlags != 8)SetCursorPos(mouse.ptXY.x, mouse.ptXY.y);
-			switch (mouse.nAction) {
-			case 0://单击
-				nFlags |= 0x10;
-				break;
-			case 1://双击
-				nFlags |= 0x20;
-				break;
-			case 2://按下
-				nFlags |= 0x40;
-				break;
-			case 3://放开
-				nFlags |= 0x80;
-				break;
-			default:
-				break;
-			}
-			TRACE("mouse event : %08X  X:%d Y:%d\r\n", nFlags, mouse.ptXY.x, mouse.ptXY.y);
-			switch (nFlags) {
-			case 0x21://左键双击
-				mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
-				mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0,
-					GetMessageExtraInfo());
-			case 0x11://左键单击
-				mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());// 鼠标事件的类型,移动的 X 坐标, 移动的 Y 坐标, 滚动量或其他数据(通常为120代表滚动一格), 额外信息,mouse_event() 已被 SendInput() 函数取代，后者提供了更强大的功能和更高的精度,GetMessageExtraInfo()获取额外信息,如win\alt\shift\ctrl键信息等,发送到当前窗口
-				mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x41://左键按下
-				mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x81://左键放开
-				mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0,
-					GetMessageExtraInfo());
-				break;
-			case 0x22://右键双击
-				mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
-				mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
-			case 0x12://右键单击
-				mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
-				mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x42://右键按下
-				mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x82://右键放开
-				mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x24://中键双击
-				mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
-				mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
-			case 0x14://中键单击
-				mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
-				mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x44://中键按下
-				mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x84://中键放开
-				mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
-				break;
-			case 0x08://单纯的鼠标移动
-				mouse_event(MOUSEEVENTF_MOVE, mouse.ptXY.x, mouse.ptXY.y, 0, GetMessageExtraInfo());
-				break;
-			}
-			CPacket pack(4, NULL, 0);
-			CServerSocket::getInstance()->Send(pack);
+	int MouseEvent(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		MOUSEEV mouse;
+		memcpy((void*)&mouse, inPacket.strData.c_str(), sizeof(MOUSEEV));
+		DWORD nFlags = 0;
+		switch (mouse.nButton) {//为什么用1248,因为二进制代表第1234个比特位
+		case 0://左键
+			nFlags = 1;
+			break;
+		case 1://右键
+			nFlags = 2;
+			break;
+		case 2://中键
+			nFlags = 4;
+			break;
+		case 4://没有按键
+			nFlags = 8;
+			break;
 		}
-		else {
-			OutputDebugString(_T("获取鼠标操作参数失败!!"));
-			return -1;
+		if (nFlags != 8)SetCursorPos(mouse.ptXY.x, mouse.ptXY.y);
+		switch (mouse.nAction) {
+		case 0://单击
+			nFlags |= 0x10;
+			break;
+		case 1://双击
+			nFlags |= 0x20;
+			break;
+		case 2://按下
+			nFlags |= 0x40;
+			break;
+		case 3://放开
+			nFlags |= 0x80;
+			break;
+		default:
+			break;
 		}
+		TRACE("mouse event : %08X  X:%d Y:%d\r\n", nFlags, mouse.ptXY.x, mouse.ptXY.y);
+		switch (nFlags) {
+		case 0x21://左键双击
+			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0,
+				GetMessageExtraInfo());
+		case 0x11://左键单击
+			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());// 鼠标事件的类型,移动的 X 坐标, 移动的 Y 坐标, 滚动量或其他数据(通常为120代表滚动一格), 额外信息,mouse_event() 已被 SendInput() 函数取代，后者提供了更强大的功能和更高的精度,GetMessageExtraInfo()获取额外信息,如win\alt\shift\ctrl键信息等,发送到当前窗口
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x41://左键按下
+			mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x81://左键放开
+			mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0,
+				GetMessageExtraInfo());
+			break;
+		case 0x22://右键双击
+			mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
+		case 0x12://右键单击
+			mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x42://右键按下
+			mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x82://右键放开
+			mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x24://中键双击
+			mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
+		case 0x14://中键单击
+			mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
+			mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x44://中键按下
+			mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x84://中键放开
+			mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
+			break;
+		case 0x08://单纯的鼠标移动
+			mouse_event(MOUSEEVENTF_MOVE, mouse.ptXY.x, mouse.ptXY.y, 0, GetMessageExtraInfo());
+			break;
+		}
+		lstPacket.push_back(CPacket(5, NULL, 0));
 		return 0;
 	}
 
-	int SendScreen() {
+	int SendScreen(std::list<CPacket>& lstPacket, CPacket& inPacket) {
 		//获取整个屏幕的设备上下文(DC)设备上下文适合Windows GDI global device interface全局设备接口,DC:如显示器(设备)和显示器所有的设置(上下文)
 		CImage screen;//创建CImage对象用于存储屏幕图像
 		HDC hScreen = ::GetDC(NULL);// // NULL表示获取主屏幕的DC
@@ -300,7 +288,6 @@ protected:
 
 		if (ret == S_OK) {
 			screen.Save(pStream, Gdiplus::ImageFormatPNG);
-
 			// 重置流指针到起始位置
 			LARGE_INTEGER bg = { 0 };
 			pStream->Seek(bg, STREAM_SEEK_SET, NULL);
@@ -308,8 +295,7 @@ protected:
 			PBYTE pData = (PBYTE)GlobalLock(hMem);
 			SIZE_T nSize = GlobalSize(hMem);
 
-			CPacket pack(6, pData, nSize);
-			CServerSocket::getInstance()->Send(pack);
+			lstPacket.push_back(CPacket(6, pData, nSize));
 			GlobalUnlock(hMem);
 		}
 		// 注：下方被注释的代码是性能测试逻辑，用于比较PNG/JPEG的编码速度
@@ -323,50 +309,42 @@ protected:
 			//screen.Save(_T("test2025.jpg"), Gdiplus::ImageFormatJPEG);
 			//TRACE("jpg %d\r\n", GetTickCount64() - tick);
 	  //  }
-
 		GlobalFree(hMem);
 		pStream->Release();
 		screen.ReleaseDC();
 		return 0;
 	}
 
-	int LockMachine() {//模态 (Modal)模态窗口是一个对话框，它在打开时阻止用户与其他窗口交互。非模态相反
+	int LockMachine(std::list<CPacket>& lstPacket, CPacket& inPacket) {//模态 (Modal)模态窗口是一个对话框，它在打开时阻止用户与其他窗口交互。非模态相反
 		if ((dlg.m_hWnd == NULL) || (dlg.m_hWnd == INVALID_HANDLE_VALUE)) {
 			//_beginthread(threadLockDlg, 0, NULL);
 			_beginthreadex(NULL, 0, &CCommand::threadLockDlg, this, 0, &threadID);//使用_beginthreadex而不是_beginthread因为要拿到threadId,往这个线程里发送消息(使用PostThreadMessage),使用SendMessage不生效
 			TRACE("threadID=%d\r\n", threadID);
 		}
-		CPacket pack(7, NULL, 0);
-		CServerSocket::getInstance()->Send(pack);
+		lstPacket.push_back(CPacket(7, NULL, 0));
 		return 0;
 	}
 
-	int UnlockMachine() {
+	int UnlockMachine(std::list<CPacket>& lstPacket, CPacket& inPacket) {
 		//dlg.SendMessage(WM_KEYDOWN, 0x41, 0x001E0001);
 		//::SendMessage(dlg.m_hWnd, WM_KEYDOWN, 0x41, 0x001E0001);
 		PostThreadMessage(threadID, WM_KEYDOWN, 0x41, 0x001E0001);//向指定线程发送消息
-		CPacket pack(8, NULL, 0);
-		CServerSocket::getInstance()->Send(pack);
+		lstPacket.push_back(CPacket(8, NULL, 0));
 		return 0;
 	}
 
-	int TestConnect() {
-		CPacket pack(1981, NULL, 0);
-		bool ret = CServerSocket::getInstance()->Send(pack);
-		TRACE("Send ret = %d\r\n", ret);
+	int TestConnect(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		lstPacket.push_back(CPacket(1981, NULL, 0));
 		return 0;
 	}
 
-	int DeletelocalFile() {
-		std::string strPath;
-		CServerSocket::getInstance()->GetFilePath(strPath);
+	int DeletelocalFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		std::string strPath = inPacket.strData;
 		TCHAR sPath[MAX_PATH] = _T("");//定义宽字符数组
 		mbstowcs(sPath, strPath.c_str(), strPath.size());// 转换 std::string 到 TCHAR
 		MultiByteToWideChar(CP_ACP, 0, strPath.c_str(), strPath.size(), sPath, sizeof(sPath) / sizeof(TCHAR));
 		DeleteFileA(strPath.c_str());
-		CPacket pack(9, NULL, 0);
-		bool ret = CServerSocket::getInstance()->Send(pack);
-		TRACE("Send ret = %d\r\n", ret);
+		lstPacket.push_back(CPacket(9, NULL, 0));
 		return 0;
 	}
 };

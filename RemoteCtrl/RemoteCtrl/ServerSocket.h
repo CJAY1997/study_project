@@ -1,134 +1,10 @@
 ﻿#pragma once
 #include "pch.h"
 #include "framework.h"
-void Dump(BYTE* pData, size_t nSize);
-#pragma pack(push) // 保存对齐状态
-#pragma pack(1) //强制1字节对齐（无填充)
-#define BUFFER_SIZE 4096
+#include "Packet.h"
+#include <list>
 
-class CPacket {
-public:
-	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
-	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {//打包
-		sHead = 0xFEFF;
-		nLength = nSize + 4; // 
-		sCmd = nCmd;
-		if (nSize > 0) {
-			strData.resize(nSize);
-			memcpy((void*)strData.c_str(), pData, nSize);
-		}
-		else {
-			strData.clear();//全部清空字符串内容
-		}
-		sSum = 0;
-		for (size_t j = 0; j < strData.size(); j++) {
-			sSum += BYTE(strData[j]) & 0xFF;
-		}
-	}
-	CPacket(const CPacket& pack) {//拷贝构造函数
-		sHead = pack.sHead;
-		nLength = pack.nLength;
-		sCmd = pack.sCmd;
-		strData = pack.strData;
-		sSum = pack.sSum;
-	}
-	CPacket(const BYTE* pData, size_t& nSize) {
-		size_t i = 0;
-		for (; i < nSize; i++) {
-			if (*(WORD*)(pData + i) == 0xFEFF) {
-				sHead = *(WORD*)(pData + i);
-				i += 2;
-				break;
-			}//---------------------FEFF-------------------------
-		}
-		if (i + 4 + 2 + 2 > nSize) {//包数据可能不全,或者包头未能全部接收到
-			nSize = 0;//?
-			return;
-		}
-		nLength = *(DWORD*)(pData + i); i += 4;
-		if (nLength + i > nSize) { //接收到的包不全,解析失败,返回
-			nSize = 0;
-			return;
-		}
-		sCmd = *(WORD*)(pData + i); i += 2;
-		if (nLength > 4) {
-			strData.resize(nLength - 2 - 2);
-			memcpy((void*)strData.c_str(), pData + i, nLength - 4);
-			i += nLength - 4;
-		}
-		sSum = *(WORD*)(pData + i); i += 2;
-		WORD sum{};
-		for (size_t j = 0; j < strData.size(); j++) {
-			sum += BYTE(strData[j]) & 0xFF;//BYTE()是调用 BYTE 的构造函数
-		}
-		if (sum == sSum) {
-			nSize = i;//head2 length4 data...
-			return;
-		}
-		nSize = 0;//表示没有解析到
-	}
-	~CPacket() {
-	}
-	CPacket& operator=(const CPacket& pack) {//重载=运算符
-		if (this != &pack) {
-			sHead = pack.sHead;
-			nLength = pack.nLength;
-			sCmd = pack.sCmd;
-			strData = pack.strData;
-			sSum = pack.sSum;
-		}
-		return*this;
-	}
-	int Size() {//包数据的大小
-		return nLength + 6;
-	}
-	const char* Data() {
-		strOut.resize(nLength + 6);
-		BYTE* pData = (BYTE*)strOut.c_str();
-		*(WORD*)pData = sHead; pData += 2;
-		*(DWORD*)(pData) = nLength; pData += 4;
-		*(WORD*)pData = sCmd; pData += 2;
-		size_t s = strData.size();
-		memcpy(pData, strData.c_str(), strData.size()); 
-		pData += strData.size();
-		*(WORD*)pData = sSum;
-		return strOut.c_str();
-	}
-public:
-	WORD sHead;//固定位0xFEFF   2
-	DWORD nLength;//包长度(从控制命令开始,到和校验结束)   4 + nLength
-	WORD sCmd;//控制命令  2 最大2^16-1=65535
-	std::string strData;//包数据
-	WORD sSum;//和校验  2
-	std::string strOut;//整个包的数k.
-};
-#pragma pack(pop)
-
-typedef struct MouseEvent {
-	MouseEvent() {
-		nAction = 0;
-		nButton = -1;
-		ptXY.x = 0;
-		ptXY.y = 0;
-	}
-	WORD nAction;//点击\移动\双击
-	WORD nButton;//左键\右键\中键
-	POINT ptXY;//坐标
-}MOUSEEV, * PMOUSEEV;
-
-typedef struct file_info {
-	file_info() {
-		IsInvalid = FALSE;
-		IsDirectory = -1;
-		HasNext = TRUE;
-		memset(szFileName, 0, sizeof(szFileName));
-	}
-	BOOL IsInvalid;//是否有效
-	BOOL IsDirectory;//是否为目录 0 否 1 是
-	BOOL HasNext;//是否还有后续 0 没有 1有
-	char szFileName[256];//文件名
-
-}FILEINFO, * PFILEINFO;
+typedef void (*SOCK_CALLBACK)(void*, int, std::list<CPacket>&, CPacket&);
 
 class CServerSocket {
 public:
@@ -139,13 +15,42 @@ public:
 		}
 		return m_instance;
 	}
-	bool InitSocket() {
+	
+	int Run(SOCK_CALLBACK callback, void* arg, short port = 9527) {
+		//1 进度的可控性 2 对接的方便性 3 可行性评估,提早暴露风险
+			// TODO: socket \ bind \ listen \ accept \ read \ write \ close
+			// 套接字初始化
+		bool ret=InitSocket(port);
+		if (ret == false)return -1;
+		std::list<CPacket> lstPackets;
+		m_callback = callback;
+		m_arg = arg;
+		int count = 0;
+		while (true) {
+			if (AcceptClient()==false) {
+				if (count >= 3) return -2;
+			}
+			count++;
+			int ret = DealCommand();
+			if (ret > 0) {
+				m_callback(m_arg, ret, lstPackets, m_packet);//调用函数指针
+				while (lstPackets.size() > 0) {
+					Send(lstPackets.front());
+					lstPackets.pop_front();
+				}
+			}
+			CloseClient();
+		}
+	}
+
+protected:
+	bool InitSocket(short port) {
 		if (m_sock == -1)return false;
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
 		serv_adr.sin_addr.s_addr = INADDR_ANY;
-		serv_adr.sin_port = htons(9527);
+		serv_adr.sin_port = htons(port);
 		//绑定
 		if (bind(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr)) == -1) {
 			return false;
@@ -165,7 +70,6 @@ public:
 		if (m_client == -1) return false;
 		return true;
 	}
-
 	int DealCommand() {
 		if (m_client == -1)return -1;
 		char* buffer = new char[BUFFER_SIZE];
@@ -195,7 +99,6 @@ public:
 		delete[] buffer;
 		return -1;
 	}
-
 	bool Send(const char* pData, size_t nSize) {
 		if (m_client == -1) return false;
 		return send(m_client, pData, nSize, 0) > 0;
@@ -226,10 +129,15 @@ public:
 		return m_packet;
 	}
 	void CloseClient() {
-		closesocket(m_client);
-		m_client = INVALID_SOCKET;
+		if (m_client != INVALID_SOCKET) {
+			closesocket(m_client);
+			m_client = INVALID_SOCKET;
+		}
 	}
 private:
+	SOCK_CALLBACK m_callback;
+	void* m_arg;
+	static CServerSocket* m_instance;
 	SOCKET m_client;
 	SOCKET m_sock;
 	CPacket m_packet;
@@ -257,14 +165,14 @@ private:
 		}
 		return true;
 	}
-	static void releaseInstance() {
+	static void releaseInstance() {//为什么要加临时变量
 		if (m_instance != NULL) {
 			CServerSocket* tmp = m_instance;
 			m_instance = NULL;
 			delete tmp;
 		}
 	}
-	static CServerSocket* m_instance;
+	
 	class CHelper {
 	public:
 		CHelper() {

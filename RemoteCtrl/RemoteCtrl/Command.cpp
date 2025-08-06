@@ -26,11 +26,18 @@ CCommand::CCommand():threadID(0)
 	}
 }
 
-int CCommand::ExcuteCommand(int nCmd)
+int CCommand::ExcuteCommand(int nCmd, std::list<CPacket>& lstPacket, CPacket& inPacket)
 {
 	std::map<int, CMDFUNC>::iterator it = m_mapFunction.find(nCmd);
+	//this->
 	if (it == m_mapFunction.end()) {
 		return -1;
 	}
-	return (this->*it->second)();
+	return (this->*(it->second))(lstPacket, inPacket);
+	// 获取迭代器指向的键值对
+	//auto pair = *it;
+	// 获取函数指针
+	//CMD_FUNC function = pair.second;
+	// 调用函数
+	//return (this->*function)();
 }

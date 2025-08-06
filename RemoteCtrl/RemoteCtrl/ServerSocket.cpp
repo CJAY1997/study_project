@@ -3,7 +3,7 @@
 
 //CServerSocket server;
 
-CServerSocket* CServerSocket::m_instance = NULL;
+CServerSocket* CServerSocket::m_instance = NULL;//≥ı ºªØm_instance
 CServerSocket::CHelper CServerSocket::m_helper;
 
 CServerSocket* pserver = CServerSocket::getInstance();
