@@ -349,9 +349,9 @@ protected:
 
 	int DeletelocalFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
 		std::string strPath = inPacket.strData;
-		TCHAR sPath[MAX_PATH] = _T("");//定义宽字符数组
-		mbstowcs(sPath, strPath.c_str(), strPath.size());// 转换 std::string 到 TCHAR
-		MultiByteToWideChar(CP_ACP, 0, strPath.c_str(), strPath.size(), sPath, sizeof(sPath) / sizeof(TCHAR));
+		//TCHAR sPath[MAX_PATH] = _T("");//定义宽字符数组
+		//mbstowcs(sPath, strPath.c_str(), strPath.size());// 转换 std::string 到 TCHAR
+		//MultiByteToWideChar(CP_ACP, 0, strPath.c_str(), strPath.size(), sPath, sizeof(sPath) / sizeof(TCHAR));
 		DeleteFileA(strPath.c_str());
 		lstPacket.push_back(CPacket(9, NULL, 0));
 		return 0;

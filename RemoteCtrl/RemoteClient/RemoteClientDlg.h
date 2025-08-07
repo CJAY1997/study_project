@@ -53,12 +53,9 @@ private:
 	// 1981 测试连接
 	//返回值,是命令号,如果小于0则是错误
 	int SendCommandPacket(int nCmd, bool bAutoClose = true, BYTE* pData = NULL, size_t nLength = 0);
-
-	// 实现
 protected:
 	HICON m_hIcon;
 	CStatusDlg m_dlgStatus;
-
 	// 生成的消息映射函数
 	virtual BOOL OnInitDialog();
 	afx_msg void OnSysCommand(UINT nID, LPARAM lParam);

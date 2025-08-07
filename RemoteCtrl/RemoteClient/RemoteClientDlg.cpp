@@ -296,7 +296,7 @@ void CRemoteClientDlg::LoadFileFinfo() {
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 	}
 	pClient->CloseSocket();
-	TRACE("Client: 目录%s文件数为 = [%d]\r\n", strPath,Count);
+	TRACE("Client: 目录%s文件数为 = [%d]\r\n", strPath, Count);
 }
 
 void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
