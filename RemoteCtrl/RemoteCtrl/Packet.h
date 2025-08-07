@@ -8,13 +8,23 @@
 class CPacket {
 public:
 	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
-	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {//打包
+	//拷贝构造函数
+	CPacket(const CPacket& pack) {
+		sHead = pack.sHead;
+		nLength = pack.nLength;
+		sCmd = pack.sCmd;
+		strData = pack.strData;
+		sSum = pack.sSum;
+	}
+	//打包
+	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {
 		sHead = 0xFEFF;
 		nLength = nSize + 4; // 
 		sCmd = nCmd;
 		if (nSize > 0) {
 			strData.resize(nSize);
-			memcpy((void*)strData.c_str(), pData, nSize);
+			//memcpy((void*)strData.c_str(), pData, nSize);c_str()是只读的
+			memcpy(&strData[0], pData, nSize);
 		}
 		else {
 			strData.clear();//全部清空字符串内容
@@ -24,13 +34,7 @@ public:
 			sSum += BYTE(strData[j]) & 0xFF;
 		}
 	}
-	CPacket(const CPacket& pack) {//拷贝构造函数
-		sHead = pack.sHead;
-		nLength = pack.nLength;
-		sCmd = pack.sCmd;
-		strData = pack.strData;
-		sSum = pack.sSum;
-	}
+
 	CPacket(const BYTE* pData, size_t& nSize) {
 		size_t i = 0;
 		for (; i < nSize; i++) {
@@ -52,7 +56,7 @@ public:
 		sCmd = *(WORD*)(pData + i); i += 2;
 		if (nLength > 4) {
 			strData.resize(nLength - 2 - 2);
-			memcpy((void*)strData.c_str(), pData + i, nLength - 4);
+			memcpy(&strData[0], pData + i, nLength - 4);
 			i += nLength - 4;
 		}
 		sSum = *(WORD*)(pData + i); i += 2;
@@ -66,7 +70,7 @@ public:
 		}
 		nSize = 0;//表示没有解析到
 	}
-	~CPacket() {}
+
 	CPacket& operator=(const CPacket& pack) {//重载=运算符
 		if (this != &pack) {
 			sHead = pack.sHead;
@@ -77,9 +81,9 @@ public:
 		}
 		return*this;
 	}
-	int Size() {//包数据的大小
-		return nLength + 6;
-	}
+
+	int Size() {return nLength + 6;}//包数据的大小
+
 	const char* Data() {
 		strOut.resize(nLength + 6);
 		BYTE* pData = (BYTE*)strOut.c_str();
@@ -92,13 +96,16 @@ public:
 		*(WORD*)pData = sSum;
 		return strOut.c_str();
 	}
+
+	~CPacket() {}
+
 public:
 	WORD sHead;//固定位0xFEFF   2
 	DWORD nLength;//包长度(从控制命令开始,到和校验结束)   4 + nLength
 	WORD sCmd;//控制命令  2 最大2^16-1=65535
 	std::string strData;//包数据
 	WORD sSum;//和校验  2
-	std::string strOut;//整个包的数k.
+	std::string strOut;//整个包的数据
 };
 #pragma pack(pop)
 

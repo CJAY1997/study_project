@@ -9,9 +9,7 @@
 //#pragma comment(linker, "/subsystem:windows /entry:mainCRTStartup")
 //#pragma comment(linker, "/subsystem:console /entry:mainCRTStartup")
 //#pragma comment(linker, "/subsystem:console /entry:WinMainCRTStartup")
-
 // 唯一的应用程序对象
-
 CWinApp theApp;
 using namespace std;
 
@@ -33,7 +31,7 @@ int main()
 		else {
 			CCommand cmd;
 			CServerSocket* pserver = CServerSocket::getInstance();
-			int ret = pserver->Run(&CCommand::RunCommand,&cmd);//第一个参数类型不对吧,为什么要是静态的
+			int ret = pserver->Run(&CCommand::RunCommand, &cmd);//第一个参数类型不对吧,为什么要是静态的
 			switch (ret) {
 			case -1://网络初始化异常
 				break;
@@ -41,7 +39,6 @@ int main()
 				MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
 				break;
 			}
-			
 		}
 	}
 	else

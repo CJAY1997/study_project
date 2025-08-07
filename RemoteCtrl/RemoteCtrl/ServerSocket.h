@@ -70,6 +70,7 @@ protected:
 		if (m_client == -1) return false;
 		return true;
 	}
+
 	int DealCommand() {
 		if (m_client == -1)return -1;
 		char* buffer = new char[BUFFER_SIZE];
@@ -81,11 +82,11 @@ protected:
 		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
 		while (true) {
 			size_t len = recv(m_client, buffer + index, BUFFER_SIZE - index, 0);
-			if ((len < 0)&&(index==0)) {// len==0 连接断开但不退出,继续处理buffer中未处理的数据
+			if ((len <= 0)&&(index==0)) {// len==0 连接断开但不退出,继续处理buffer中未处理的数据
 				delete[] buffer;
 				return -1;
 			}
-			TRACE("recv : %d\r\n", len);  // debug接收数据正常
+			TRACE("recv : %d\r\n", len);// debug接收数据正常
 			index += len;// 更新总未处理数据长度
 			len = index;
 			m_packet = CPacket((BYTE*)buffer, len); //问题在这
@@ -99,35 +100,19 @@ protected:
 		delete[] buffer;
 		return -1;
 	}
+
 	bool Send(const char* pData, size_t nSize) {
 		if (m_client == -1) return false;
 		return send(m_client, pData, nSize, 0) > 0;
 	}
+
 	bool Send(CPacket& pack) {
 		if (m_client == -1) return false;
 		//Dump((BYTE*)pack.Data(), pack.Size());
 		int ret = send(m_client, pack.Data(), pack.Size(), 0);
 		return ret> 0;
 	}
-	bool GetFilePath(std::string& strPath) {
-		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))
-		if (((m_packet.sCmd >= 2) && (m_packet.sCmd <= 4))||(m_packet.sCmd == 9)) 
-		{
-			strPath = m_packet.strData;
-			return true;
-		}
-		return false;
-	}
-	bool GetMouseEvent(MOUSEEV& mouse) {
-		if (m_packet.sCmd == 5) {
-			memcpy((void*)&mouse, m_packet.strData.c_str(), sizeof(MOUSEEV));//??
-			return true;
-		}
-		return false;
-	}
-	CPacket& GetPacket() {
-		return m_packet;
-	}
+
 	void CloseClient() {
 		if (m_client != INVALID_SOCKET) {
 			closesocket(m_client);

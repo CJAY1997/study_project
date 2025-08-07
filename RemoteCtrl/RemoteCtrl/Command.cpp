@@ -29,10 +29,10 @@ CCommand::CCommand():threadID(0)
 int CCommand::ExcuteCommand(int nCmd, std::list<CPacket>& lstPacket, CPacket& inPacket)
 {
 	std::map<int, CMDFUNC>::iterator it = m_mapFunction.find(nCmd);
-	//this->
 	if (it == m_mapFunction.end()) {
 		return -1;
 	}
+	TRACE("开始回调\r\n");
 	return (this->*(it->second))(lstPacket, inPacket);
 	// 获取迭代器指向的键值对
 	//auto pair = *it;

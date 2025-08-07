@@ -28,17 +28,18 @@ public:
 			if (ret != 0) {
 				TRACE("执行命令失败: %d ret=%d\r\n", status, ret);
 			}
-			thiz->ExcuteCommand(status, lstPacket, inPacket);
 		}
 		else {
 			MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态!"), _T("网络初始化失败"), MB_OK | MB_ICONERROR);
 		}
 	}
+
 protected:
 	typedef int (CCommand::* CMDFUNC)(std::list<CPacket>&, CPacket&);//成员函数指针
 	std::map<int, CMDFUNC> m_mapFunction;
 	CLockInfoDialog dlg;
 	unsigned threadID;
+
 protected:
 	static unsigned _stdcall threadLockDlg(void* arg) {
 		CCommand* thiz = (CCommand*)arg;
@@ -46,6 +47,7 @@ protected:
 		_endthreadex(0);
 		return 0;
 	}
+
 	void threadLockDlgMain() {
 		TRACE("%S(%d):%d\r\n", __FUNCTION__, __LINE__, GetCurrentThreadId());
 		dlg.Create(IDD_DIALOG_INFO, NULL);
@@ -108,8 +110,8 @@ protected:
 				result += 'A' + i - 1;
 			}
 		}
-		lstPacket.push_back(CPacket(1, (BYTE*)result.c_str(), result.size()));
 		result += ',';
+		lstPacket.push_back(CPacket(1, (BYTE*)result.c_str(), result.size()));
 		/*OutputDebugStringA(result.c_str());
 		OutputDebugStringA("\r\n");*/
 		return 0;
@@ -120,7 +122,7 @@ protected:
 		if (_chdir(strPath.c_str()) != 0) {
 			FILEINFO finfo;
 			finfo.HasNext = FALSE;
-			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
+			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(FILEINFO)));
 			OutputDebugString(_T("没有权限,访问目录!!"));
 			return -2;
 		}
@@ -130,45 +132,50 @@ protected:
 			OutputDebugString(_T("没有找到任何文件!!"));
 			FILEINFO finfo;
 			finfo.HasNext = FALSE;
-			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
+			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(FILEINFO)));
 			return -3;
 		}
+		int Count{};
 		do {
 			FILEINFO finfo;
 			finfo.IsDirectory = (fdata.attrib & _A_SUBDIR) != 0;
 			memcpy(finfo.szFileName, fdata.name, strlen(fdata.name));
 			TRACE("%s\r\n", finfo.szFileName);
-			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
+			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(FILEINFO)));
+			Count++;
 		} while (!_findnext(hfind, &fdata));
-		//TRACE("Server: count = [%d]\r\n", count);
-		//发送信息到控制端
+		TRACE("Server: 目录%s文件数为 = [%d]\r\n", strPath, Count);
 		FILEINFO finfo;
 		finfo.HasNext = FALSE;
-		lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(finfo)));
+		lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(FILEINFO)));
 		return 0;
 	}
 
 	int RunFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
 		std::string strPath = inPacket.strData;
-		ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL);//Windows API 中的一个关键函数，用于 ​执行外部程序、打开文件/文件夹或访问 URL (相当于双击了图标)
+		ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL);//Windows API 中的一个关键函数，用于 执行外部程序、打开文件/文件夹或访问 URL (相当于双击了图标)
 		lstPacket.push_back(CPacket(3, NULL, 0));
 		return 0;
 	}
 	//#pragma warning(disable:4996)  /fopen sprintf strcpy strstr 会在Linux下报这个警告
 
 	int DownloadFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
+		
 		std::string strPath = inPacket.strData;
-		long long data{};
+		long long data=0;
 		FILE* pFile = nullptr;
-		errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");//1.使用fopen的话.属性-C/C++预处理器加上_CRT_SECURE宏 2.#pragma warning(disable:4996)
-		if (err != 0 || pFile == nullptr) {//打开文件失败则发送空
+		errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");
+		//1.使用fopen的话.属性-C/C++预处理器加上_CRT_SECURE宏 2.#pragma warning(disable:4996)
+		if (err != 0) {//errno_t=0为成功打开,不为0说明打开文件失败则发送空
 			lstPacket.push_back(CPacket(4, (BYTE*)&data, 8));
 			return -1;
 		}
 		if (pFile != nullptr) {
 			fseek(pFile, 0, SEEK_END);//fseek 函数用于移动文件指针的位置
 			data = _ftelli64(pFile);//_ftelli64 函数用于获取当前文件指针的位置，返回值为当前指针到文件开头的字节数。
-			lstPacket.push_back(CPacket(4, (BYTE*)&data, 8));
+			CPacket pack(4, (BYTE*)&data, 8);
+			lstPacket.push_back(pack);
+			long long l = *(long long*)pack.strData.c_str();
 			fseek(pFile, 0, SEEK_SET);// 重置文件指针到开头
 			char buffer[1024]{};
 			size_t rlen{};
@@ -178,7 +185,9 @@ protected:
 			} while (rlen >= 1024);
 			fclose(pFile);
 		}
-		lstPacket.push_back(CPacket(4, NULL, 0));//收到空代表结尾
+		else {
+			lstPacket.push_back(CPacket(4, NULL, 0));//收到空代表结尾
+		}
 		return 0;
 	}
 
@@ -281,7 +290,7 @@ protected:
 		BitBlt(screen.GetDC(), 0, 0, nWidth, nHeight, hScreen, 0, 0, SRCCOPY);
 		ReleaseDC(NULL, hScreen);// 释放屏幕设备上下文
 		HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);// 分配全局内存
-		if (hMem == NULL)return -1;
+		if (hMem == NULL) return -1;
 		IStream* pStream = NULL;
 		// 创建流以保存图像
 		HRESULT ret = CreateStreamOnHGlobal(hMem, TRUE, &pStream);//因CreateStream参数为TRUE，会自动释放hMem
