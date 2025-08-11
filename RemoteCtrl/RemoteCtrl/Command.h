@@ -8,9 +8,9 @@
 #include "ServerSocket.h"
 #include "CJAYTool.h"
 
-#include <stdio.h>//MakeDirectoryInfo用到的头文件
+#include <stdio.h>
 #include <io.h>
-#include <list>
+#include <list>//MakeDirectoryInfo用到的头文件
 #pragma warning(disable:4966)//关闭警告
 
 #include "LockInfoDialog.h"

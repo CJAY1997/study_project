@@ -11,16 +11,12 @@
 #define new DEBUG_NEW
 #endif
 
-
 // CRemoteClientApp
-
 BEGIN_MESSAGE_MAP(CRemoteClientApp, CWinApp)
 	ON_COMMAND(ID_HELP, &CWinApp::OnHelp)
 END_MESSAGE_MAP()
 
-
 // CRemoteClientApp 构造
-
 CRemoteClientApp::CRemoteClientApp()
 {
 	// 支持重新启动管理器
@@ -30,11 +26,9 @@ CRemoteClientApp::CRemoteClientApp()
 	// 将所有重要的初始化放置在 InitInstance 中
 }
 
-
 // 唯一的 CRemoteClientApp 对象
 
 CRemoteClientApp theApp;
-
 
 // CRemoteClientApp 初始化
 
@@ -51,7 +45,6 @@ BOOL CRemoteClientApp::InitInstance()
 	InitCommonControlsEx(&InitCtrls);
 
 	CWinApp::InitInstance();
-
 
 	AfxEnableControlContainer();
 
