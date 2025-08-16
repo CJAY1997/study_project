@@ -1,0 +1,95 @@
+#include "pch.h"
+#include "ClientController.h"
+
+std::map <UINT, CClientController::MSGFUNC> CClientController::m_mapFunc;
+CClientController* CClientController::m_instance = nullptr;
+
+CClientController* CClientController::getInstance() {
+	if (m_instance == nullptr) {
+		m_instance = new CClientController();
+		struct { UINT nMsg; MSGFUNC func; } MsgFuncs[] = {
+			{WM_SEND_PACK,		&CClientController::OnSendPack},
+			{WM_SEND_DATA,		&CClientController::OnSendData},
+			{WM_SHOW_STATUS,	&CClientController::OnShowStatus},
+			{WM_SHOW_WATCH,		&CClientController::OnShowWatcher},
+			{(UINT)-1,				NULL}
+		};
+		for (int i = 0; MsgFuncs[i].func != NULL; i++) {
+			m_instance->m_mapFunc.insert(std::pair<UINT, MSGFUNC>(MsgFuncs[i].nMsg, MsgFuncs[i].func));
+		}
+	}
+	return m_instance;
+}
+
+int CClientController::Invoke(CWnd*& m_pMainWnd) {
+	m_pMainWnd = &m_remoteDlg;// m_remoteDlg设置为主窗口
+	return m_remoteDlg.DoModal();
+}
+
+LRESULT CClientController::SendMessage(MSG msg)
+{
+	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//唯一的,可以替代uuid
+	MSGINFO info(msg);
+	PostThreadMessage(m_nThreadID, WM_SEND_MESSAGE, (WPARAM)&info, (LPARAM)&hEvent);//将消息放入目标线程的消息队列，调用线程非阻塞
+	WaitForSingleObject(hEvent, INFINITE);
+	return info.result;
+}
+
+int CClientController::InitController() {
+	m_hThread = (HANDLE)_beginthreadex(NULL, 0, &CClientController::threadEntry, this, 0, &m_nThreadID);//基于CreateThread
+	m_statusDlg.Create(IDD_DLG_STATUS,&m_remoteDlg);
+	return 0;
+}
+
+unsigned __stdcall CClientController::threadEntry(void* arg) {
+	CClientController* thiz = (CClientController*)arg;
+	thiz->threadFunc();
+	_endthreadex(0);
+	return 0;
+}
+
+void CClientController::threadFunc() {
+	MSG msg;
+	while (::GetMessage(&msg, NULL, 0, 0)) {//消息循环
+		::TranslateMessage(&msg);// 消息转换-转换键盘消息为字符格式（WM_KEYDOWN→ WM_CHAR）
+		::DispatchMessage(&msg);//消息分发-	调用目标窗口的 WndProc处理消息。将消息发送到窗口过程以进行处理。
+		if (msg.message == WM_SEND_MESSAGE) {
+			MSGINFO* pmsg = (MSGINFO*)msg.wParam;
+			HANDLE hEvent = (HANDLE)msg.lParam;
+			std::map<UINT, MSGFUNC>::iterator it = m_mapFunc.find(pmsg->msg.message);
+			if (it != m_mapFunc.end()) {
+				//查询到则执行对应的消息函数
+				pmsg->result = (this->*(it->second))(msg.message, pmsg->msg.wParam, pmsg->msg.lParam);//加*成员函数指针解引用符号
+			}
+			else {
+				pmsg->result = -1;
+			}
+			SetEvent(hEvent);
+		}
+		else {
+			std::map<UINT, MSGFUNC>::iterator it = m_mapFunc.find(msg.message);
+			if (it != m_mapFunc.end()) {
+				(this->*(it->second))(msg.message, msg.wParam, msg.lParam);
+			}
+		}
+	}
+}
+
+LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
+{
+	return LRESULT();
+}
+
+LRESULT CClientController::OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam)
+{
+	return LRESULT();
+}
+
+LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
+{
+	return m_statusDlg.ShowWindow(SW_SHOW);
+}
+
+LRESULT CClientController::OnShowWatcher(UINT nMsg, WPARAM wParam, LPARAM lParam) {
+	return m_watchDlg.DoModal();
+}

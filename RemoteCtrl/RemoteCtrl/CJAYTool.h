@@ -2,7 +2,7 @@
 class CCJAYTool
 {
 public:
-	static void Dump(BYTE* pData, size_t nSize) {
+	inline static void Dump(BYTE* pData, size_t nSize) {
 		OutputDebugStringA("Control Dump Start:\r\n");
 		std::string strOut;
 		for (size_t i = 0; i < nSize; i++) {
