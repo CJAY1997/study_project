@@ -7,6 +7,7 @@
 #include "RemoteClient.h"
 #include "RemoteClientDlg.h"
 #include "afxdialogex.h"
+#include "ClientController.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -63,25 +64,6 @@ void CRemoteClientDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_LIST_FILE, m_List);
 }
 
-int CRemoteClientDlg::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength) {
-	UpdateData();//用于在对话框与关联的控件之间进行数据交换。调用它可以将控件的内容更新到成员变量，或将成员变量的值更新到控件。
-	CClientSocket* pClient = CClientSocket::getInstance();
-	bool ret = pClient->InitSocket(m_server_address, atoi((LPCTSTR)m_nPort));
-	if (!ret) {
-		AfxMessageBox("网络初始化失败!");
-		return -1;
-	}
-	CPacket pack(nCmd, pData, nLength);
-	ret = pClient->Send(pack);
-	TRACE("Send Result = %d\r\n", ret);
-	int cmd = pClient->DealCommand();
-	TRACE("Ack Cmd = %d\r\n", cmd);
-	if (bAutoClose) {
-		pClient->CloseSocket();
-	}
-	return cmd;
-}
-
 BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_WM_SYSCOMMAND()
 	ON_WM_PAINT()
@@ -97,6 +79,8 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_MESSAGE(WM_SEND_PACKET, &CRemoteClientDlg::OnSendPacket) //注册消息③,WM_SEND_PACKET对应的处理函数是OnSendPacket()
 	ON_BN_CLICKED(IDC_BTN_START_WATCH, &CRemoteClientDlg::OnBnClickedBtnStartWatch) //WM_COMMAND
 	ON_WM_TIMER()
+	ON_NOTIFY(IPN_FIELDCHANGED, IDC_IPADDRESS_SERV, &CRemoteClientDlg::OnIpnFieldchangedIpaddressServ)
+	ON_EN_CHANGE(IDC_EDIT_PORT, &CRemoteClientDlg::OnEnChangeEditPort)
 END_MESSAGE_MAP()
 
 // CRemoteClientDlg 消息处理程序
@@ -130,12 +114,13 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
 	// TODO: 在此添加额外的初始化代码
-	UpdateData();//将控件中的数据更新到成员变量
+	UpdateData();//控件的数据 → 拷贝到 类成员变量
 	m_server_address = 0x7F000001;//127.0.0.1
 	//m_server_address = 0xC0A8021E;//192.168.2.30
-	//m_server_address = 0xC0A8026A;//192.168.2.106
 	m_nPort = _T("9527");
-	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性
+	CClientController* pController = CClientController::getInstance();
+	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
+	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性 类成员变量的数据 → 设置到 控件
 	m_dlgStatus.Create(IDD_DLG_STATUS, this);
 	m_dlgStatus.ShowWindow(SW_HIDE);
 	m_isFull = false;
@@ -193,26 +178,12 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 
 void CRemoteClientDlg::OnBnClickedBtnTest()
 {
-	UpdateData();
-	//m_server_address;
-	CClientSocket* pClient = CClientSocket::getInstance();
-	bool ret = pClient->InitSocket(m_server_address, atoi((LPCTSTR)m_nPort));
-	if (!ret) {
-		AfxMessageBox("网络初始化失败!");
-		return;
-	}
-	CPacket pack(1981, NULL, 0);
-	ret = pClient->Send(pack);
-	TRACE("Send ret = %d\r\n", ret);
-	int cmd = pClient->DealCommand();
-	TRACE("ack=%d\r\n", cmd);
-	pClient->CloseSocket();
-	SendCommandPacket(1981);
+	CClientController::getInstance()->SendCommandPacket(1981);
 }
 
 void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 {
-	int ret = SendCommandPacket(1);
+	int ret = CClientController::getInstance()->SendCommandPacket(1);
 	if (ret == -1) {
 		AfxMessageBox(_T("命令处理失败!!!"));
 		return;
@@ -268,15 +239,14 @@ void CRemoteClientDlg::LoadFileFinfo() {
 	m_List.DeleteAllItems();
 	CString strPath = GetPath(hTreeSelected);
 
-	int nCmd = SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	PFILEINFO pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
-	CClientSocket* pClient = CClientSocket::getInstance();
 	int Count = 0;
 	while (pInfo->HasNext) {
 		TRACE("文件名:[%s] isdir:%d\r\n", pInfo->szFileName, pInfo->IsDirectory);
 		if (pInfo->IsDirectory) {
 			if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
-				int cmd = pClient->DealCommand();
+				int cmd = CClientController::getInstance()->DealCommand();
 				TRACE("ack: %d\r\n", cmd);
 				if (cmd < 0) break;
 				pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
@@ -289,12 +259,12 @@ void CRemoteClientDlg::LoadFileFinfo() {
 			m_List.InsertItem(0, pInfo->szFileName);
 		}
 		Count++;
-		int cmd = pClient->DealCommand();
+		int cmd = CClientController::getInstance()->DealCommand();
 		TRACE("ack: %d\r\n", cmd);
 		if (cmd < 0) break;
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 	}
-	pClient->CloseSocket();
+	CClientController::getInstance()->CloseSocket();
 	TRACE("Client: 目录%s文件数为 = [%d]\r\n", strPath, Count);
 }
 
@@ -303,20 +273,19 @@ void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
 	HTREEITEM hTree = m_Tree.GetSelectedItem();
 	CString strPath = GetPath(hTree);
 	m_List.DeleteAllItems();
-	int nCmd = SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	PFILEINFO pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
-	CClientSocket* pClient = CClientSocket::getInstance();
 	while (pInfo->HasNext) {
 		TRACE("[%s] isdir %d\r\n", pInfo->szFileName, pInfo->IsDirectory);
 		if (!pInfo->IsDirectory) {
 			m_List.InsertItem(0, pInfo->szFileName);
 		}
-		int cmd = pClient->DealCommand();
+		int cmd = CClientController::getInstance()->DealCommand();
 		if (cmd < 0) break;
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 		continue;
 	}
-	pClient->CloseSocket();
+	CClientController::getInstance()->CloseSocket();
 }
 
 void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键单击
@@ -352,7 +321,7 @@ void CRemoteClientDlg::OnDeleteFile() {
 	int nSelected = m_List.GetSelectionMark();
 	CString strFile = m_List.GetItemText(nSelected, 0);
 	strFile = strPath + strFile;
-	int ret = SendCommandPacket(9, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	int ret = CClientController::getInstance()->SendCommandPacket(9, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
 	if (ret < 0) {
 		AfxMessageBox("删除文件命令执行失败!!");
 	}
@@ -365,7 +334,7 @@ void CRemoteClientDlg::OnRunFile() {
 	int nSelected = m_List.GetSelectionMark();
 	CString strFile = m_List.GetItemText(nSelected, 0);
 	strFile = strPath + strFile;
-	int ret = SendCommandPacket(3, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	int ret = CClientController::getInstance()->SendCommandPacket(3, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
 	if (ret < 0) {
 		AfxMessageBox("打开文件命令执行失败!!");
 	}
@@ -377,23 +346,23 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实
 	switch (cmd) {
 	case 4: {
 		CString strFile = (LPCSTR)lParam;
-		ret = SendCommandPacket(cmd, wParam & 1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
 		break;
 	}
 	case 5: {//鼠标操作
-		ret = SendCommandPacket(cmd, wParam & 1, (BYTE*)lParam, sizeof(MOUSEEV));
+		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1, (BYTE*)lParam, sizeof(MOUSEEV));
 		break;
 	}
 	case 6: {
-		ret = SendCommandPacket(cmd, wParam & 1);
+		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1);
 		break;
 	}
 	case 7: {
-		ret = SendCommandPacket(cmd, wParam & 1);
+		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1);
 		break;
 	}
 	case 8: {
-		ret = SendCommandPacket(cmd, wParam & 1);
+		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1);
 		break;
 	}
 	default:
@@ -403,137 +372,40 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实
 }
 
 void CRemoteClientDlg::OnDownloadFile() {
-	////////添加线程函数
-	_beginthread(CRemoteClientDlg::threadEntryForDownFile, 0, this);//参数1:线程的入口函数，必须是一个接受 void* 参数并返回 void 的函数
-	BeginWaitCursor();//光标设置为沙漏状态
-	m_dlgStatus.m_info.SetWindowText(_T("命令正在执行中!"));
-	m_dlgStatus.ShowWindow(SW_SHOW);// 显示状态对话框
-	m_dlgStatus.CenterWindow(this);// 将对话框居中
-	m_dlgStatus.SetActiveWindow();// 设置为活动窗口
-	//TODO: 大文件传输需要额外的处理
-}
-
-void CRemoteClientDlg::threadEntryForWatchData(void* arg) {
-	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
-	thiz->threadWatchData();
-	_endthread();
-}
-
-void CRemoteClientDlg::threadDownFile() {
 	int nListSelected = m_List.GetSelectionMark();
 	CString strFile = m_List.GetItemText(nListSelected, 0);
-	CFileDialog dlg(FALSE, NULL,
-		m_List.GetItemText(nListSelected, 0),
-		OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY, NULL, this);// 创建文件对话框以选择保存路径
-	int result = dlg.DoModal();
-	if (result == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
-		FILE* pFile = fopen(dlg.GetPathName(), "wb+");
-		if (pFile == NULL) {
-			AfxMessageBox("没有权限保存该文件!!!");
-			m_dlgStatus.ShowWindow(SW_HIDE);
-			EndWaitCursor();
-			return;
-		}
-		HTREEITEM hSelected = m_Tree.GetSelectedItem();
-		strFile = GetPath(hSelected) + strFile;
-		TRACE("[%s]\r\n", (LPCSTR)strFile);
-		CClientSocket* pClient = CClientSocket::getInstance();
-		do {
-			//int ret = SendCommandPacket(4, false, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
-			int ret = SendMessage(WM_SEND_PACKET, 4 << 1 | 0, (LPARAM)(LPCSTR)strFile);
-			if (ret < 0) {
-				AfxMessageBox("执行下载命令失败!!!");
-				TRACE("执行下载失败: ret =%d\r\n", ret);
-				break;
-			}
-			long long nLength = *(long long*)pClient->GetPacket().strData.c_str();//先收到文件长度
-			//TRACE("nLength=%d\r\n", nLength);
-			if (nLength == 0) {
-				AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
-				break;
-			}
-			long long nCount = 0;
-			while (nCount < nLength)
-			{
-				ret = pClient->DealCommand();
-				if (ret < 0) {
-					AfxMessageBox("传输失败!!");
-					TRACE("传输失败: ret =%d\r\n", ret);
-					break;
-				}
-				CPacket packet(pClient->GetPacket());
-				size_t t = fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
-				nCount += pClient->GetPacket().strData.size();
-			}
-		} while (false);
-		fclose(pFile);
-		pClient->CloseSocket();
+	HTREEITEM hSelected = m_Tree.GetSelectedItem();
+	strFile = GetPath(hSelected) + strFile;
+	int ret = CClientController::getInstance()->DownFile(strFile);
+	if (ret != 0) {
+		MessageBox(_T("下载失败!"));
+		TRACE("下载失败 ret = %d\r\n", ret);
 	}
-	else if (result == IDCANCEL) {
-		m_dlgStatus.ShowWindow(SW_HIDE);
-		EndWaitCursor();
-		MessageBox(_T("已取消下载文件!"), _T("提示!"), MB_OK);
-		return;
-	}
-	m_dlgStatus.ShowWindow(SW_HIDE);
-	EndWaitCursor();
-	MessageBox(_T("文件下载完成!"), _T("完成"));
-}
-
-void CRemoteClientDlg::threadWatchData() {//可能存在异步问题,导致程序崩溃
-	Sleep(50);
-	CClientSocket* pClient = nullptr;
-	do {
-		pClient = CClientSocket::getInstance();
-	} while (pClient == nullptr);
-	while (!m_isClosed) {
-		if (!m_isFull) {//更新数据到缓存
-			int ret = SendMessage(WM_SEND_PACKET, 6 << 1 | 1);
-			if (ret == 6) {
-				BYTE* pData = (BYTE*)pClient->GetPacket().strData.c_str();
-				HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);//申请全局内存
-				if (hMem == nullptr) {
-					TRACE("内存不足了!");
-					Sleep(1);
-					continue;
-				}
-				IStream* pStream = nullptr;
-				HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
-				if (hRet == S_OK) {
-					ULONG length{ 0 };
-					pStream->Write(pData, pClient->GetPacket().strData.size(), &length);
-					LARGE_INTEGER bg = { 0 };
-					pStream->Seek(bg, STREAM_SEEK_SET, NULL);//跳转到流的开头
-					if ((HBITMAP)m_image != NULL) m_image.Destroy();
-					m_image.Load(pStream);
-					m_isFull = true;
-				}
-			}
-			else {
-				Sleep(1);
-			}
-		}
-		else Sleep(1);
-	}
-}
-
-void CRemoteClientDlg::threadEntryForDownFile(void* arg) {
-	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
-	thiz->threadDownFile();// 调用实际的下载逻辑
-	_endthread();
 }
 
 void CRemoteClientDlg::OnBnClickedBtnStartWatch() {
-	m_isClosed = false;
-	CWatchDialog dlg(this);//先显示CWatchDialog这个框
-	HANDLE hThread = (HANDLE)_beginthread(CRemoteClientDlg::threadEntryForWatchData, 0, this);//_beginthread成功创建线程，返回线程句柄（可转换为 HANDLE 用于系统API）
-	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
-	dlg.DoModal();
-	m_isClosed = true;
-	WaitForSingleObject(hThread, 500);// 等待线程结束（需将 uintptr_t 转换为 HANDLE）
-	//??为什么要等待线程结束
+	CClientController::getInstance()->StartWatchScreen();
+
 }
 
 void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent) {
 	CDialogEx::OnTimer(nIDEvent);
+}
+
+void CRemoteClientDlg::OnIpnFieldchangedIpaddressServ(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	LPNMIPADDRESS pIPAddr = reinterpret_cast<LPNMIPADDRESS>(pNMHDR);
+	// TODO: 在此添加控件通知处理程序代码
+	*pResult = 0;
+	UpdateData();//用于在对话框与关联的控件之间进行数据交换。调用它可以将控件的内容更新到成员变量，或将成员变量的值更新到控件。
+	CClientController* pController = CClientController::getInstance();
+	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
+}
+
+
+void CRemoteClientDlg::OnEnChangeEditPort()
+{
+	UpdateData();//将对话框两个变量更新到后台
+	CClientController* pController = CClientController::getInstance();
+	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
 }

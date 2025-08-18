@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "ClientController.h"
+#include "ClientSocket.h"
 
 std::map <UINT, CClientController::MSGFUNC> CClientController::m_mapFunc;
 CClientController* CClientController::m_instance = nullptr;
@@ -36,8 +37,8 @@ LRESULT CClientController::SendMessage(MSG msg)
 }
 
 int CClientController::InitController() {
-	m_hThread = (HANDLE)_beginthreadex(NULL, 0, &CClientController::threadEntry, this, 0, &m_nThreadID);//基于CreateThread
-	m_statusDlg.Create(IDD_DLG_STATUS,&m_remoteDlg);
+	m_hThread = (HANDLE)_beginthreadex(NULL, 0, &CClientController::threadEntry, this, 0, &m_nThreadID);//基于CreateThread,_beginthread成功创建线程，返回线程句柄（可转换为 HANDLE 用于系统API）
+	m_statusDlg.Create(IDD_DLG_STATUS, &m_remoteDlg);
 	return 0;
 }
 
@@ -52,7 +53,7 @@ void CClientController::threadFunc() {
 	MSG msg;
 	while (::GetMessage(&msg, NULL, 0, 0)) {//消息循环
 		::TranslateMessage(&msg);// 消息转换-转换键盘消息为字符格式（WM_KEYDOWN→ WM_CHAR）
-		::DispatchMessage(&msg);//消息分发-	调用目标窗口的 WndProc处理消息。将消息发送到窗口过程以进行处理。
+		::DispatchMessage(&msg);//消息分发	调用目标窗口的 WndProc处理消息。将消息发送到窗口过程以进行处理。
 		if (msg.message == WM_SEND_MESSAGE) {
 			MSGINFO* pmsg = (MSGINFO*)msg.wParam;
 			HANDLE hEvent = (HANDLE)msg.lParam;
@@ -77,12 +78,16 @@ void CClientController::threadFunc() {
 
 LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
 {
-	return LRESULT();
+	CClientSocket* pClient = CClientSocket::getInstance();
+	CPacket* pPacket = (CPacket*)wParam;
+	return pClient->Send(*pPacket);
 }
 
 LRESULT CClientController::OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam)
 {
-	return LRESULT();
+	CClientSocket* pClient = CClientSocket::getInstance();
+	char* pBuffer = (char*)wParam;
+	return pClient->Send(pBuffer,(size_t)lParam);
 }
 
 LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
@@ -92,4 +97,86 @@ LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
 
 LRESULT CClientController::OnShowWatcher(UINT nMsg, WPARAM wParam, LPARAM lParam) {
 	return m_watchDlg.DoModal();
+}
+
+void CClientController::threadEntryForDownFile(void* arg) {
+	CClientController* thiz = (CClientController*)arg;
+	thiz->threadDownloadFile();
+	_endthread();
+}
+
+void CClientController::threadDownloadFile() {
+	FILE* pFile = fopen(m_strLocal, "wb+");
+	if (pFile == NULL) {
+		AfxMessageBox("本地没有权限保存该文件,或者文件无法创建!!!");
+		m_statusDlg.ShowWindow(SW_HIDE);
+		m_statusDlg.EndWaitCursor();
+		return;
+	}
+	CClientSocket* pClient = CClientSocket::getInstance();
+	do {
+		int ret = SendCommandPacket(4, false, (BYTE*)(LPCSTR)m_strRemote, m_strRemote.GetLength());
+		long long nLength = *(long long*)pClient->GetPacket().strData.c_str();//先收到文件长度
+		//TRACE("nLength=%d\r\n", nLength);
+		if (nLength == 0) {
+			AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
+			break;
+		}
+		long long nCount = 0;
+		while (nCount < nLength)
+		{
+			ret = pClient->DealCommand();
+			if (ret < 0) {
+				AfxMessageBox("传输失败!!");
+				TRACE("传输失败: ret =%d\r\n", ret);
+				break;
+			}
+			CPacket packet(pClient->GetPacket());
+			size_t t = fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
+			nCount += pClient->GetPacket().strData.size();
+		}
+	} while (false);
+	fclose(pFile);
+	pClient->CloseSocket();
+	m_statusDlg.ShowWindow(SW_HIDE);
+	m_remoteDlg.EndWaitCursor();
+	m_remoteDlg.MessageBox(_T("文件下载完成!"), _T("完成"));
+}
+
+void CClientController::threadEntryForWatchData(void* arg) {
+	CClientController* thiz = (CClientController*)arg;
+	thiz->threadWatchScreen();
+	_endthread();
+}
+
+void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
+	Sleep(50);
+	while (!m_isClosed) {
+		if (m_remoteDlg.isFull()==false)
+		{
+			int ret = SendCommandPacket(6);
+			if ( ret== 6) {
+				if (GetImage(m_remoteDlg.GetImage())==0) {
+					m_remoteDlg.SetImageStatus(true);
+				}
+				else
+				{
+					TRACE("获取图片失败! ret = %d\r\n", ret);
+				}
+			}
+		}
+		Sleep(1);
+	}
+}
+
+void CClientController::StartWatchScreen() {
+	m_isClosed = false;
+	CWatchDialog dlg(&m_remoteDlg);
+	m_hThreadWatch = (HANDLE)_beginthread(&CClientController::threadEntryForWatchData, 0, this);
+	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
+	dlg.DoModal();
+	m_isClosed = true;
+	WaitForSingleObject(m_hThreadWatch, 500);
+	// 等待线程结束（需将 uintptr_t 转换为 HANDLE）
+	//??为什么要等待线程结束
 }
