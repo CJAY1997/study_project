@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #define BUFFER_SIZE 2048000
+//constexpr size_t BUFFER_SIZE = 2048000;
 
 std::string GetErrInfo(int wsaErrCode);
 void Dump(BYTE* pData, size_t nSize);
@@ -83,7 +84,7 @@ public:
 		return*this;
 	}
 	int Size() { return nLength + 6; }
-	const char* Data(std::string& strOut) const{
+	const char* Data(std::string& strOut) const {
 		strOut.resize(nLength + 6);
 		BYTE* pData = (BYTE*)strOut.c_str();
 		*(WORD*)pData = sHead; pData += 2;
@@ -136,6 +137,7 @@ public:
 		if (m_instance == NULL)
 		{
 			m_instance = new CClientSocket();
+			TRACE("CClientSocket size is %zu\r\n", sizeof(*m_instance));
 		}
 		return m_instance;
 	}
@@ -169,17 +171,18 @@ public:
 		static size_t index = 0; //累计的未处理数据长度,解析失败累计数据
 
 		while (true) {
-			TRACE(" index = %d(0x%08X)\r\n",index);
+			TRACE(" index = %d(0x%08X)\r\n", index);
 			size_t len = recv(m_sock, buffer + index, BUFFER_SIZE - index, 0);
-			TRACE("client len = %d\r\n", len);
-			if ((len <=  0) && (index <= 0)) {
+			if (((int)len <= 0) && ((int)index <= 0)) {
 				return -1;
 			}
+			TRACE("client recv len = %d(0x%08X) index = %d(0x%08X)\r\n", len, len, index, index);
 			//Dump((BYTE*)buffer, len);
 			index += len;// 更新总未处理数据长度
 			len = index;
+			TRACE("client recv len = %d(0x%08X) index = %d(0x%08X)\r\n", len, len, index, index);
 			m_packet = CPacket((BYTE*)buffer, len);
-			TRACE("recv len = %d(0x%08X) index = %d(0x%08X)\r\n", len, len, index, index);
+			TRACE("Client recv Command %d\r\n", m_packet.sCmd);
 			if (len > 0) {
 				memmove(buffer, buffer + len, index - len);
 				index -= len;
@@ -260,10 +263,12 @@ private:
 		return true;
 	}
 	static void releaseInstance() {//为什么不直接delete m_instance
+		TRACE("CClientSocketr releaseInstance() had been called!\r\n");
 		if (m_instance != NULL) {
 			CClientSocket* tmp = m_instance;
 			m_instance = NULL;
 			delete tmp;
+			TRACE("CClientSocket had been deleted!\r\n");
 		}
 	}
 	static CClientSocket* m_instance;

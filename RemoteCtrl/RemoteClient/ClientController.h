@@ -13,6 +13,10 @@
 #define WM_SHOW_WATCH (WM_USER+4) //远程监控
 #define WM_SEND_MESSAGE (WM_USER+0x1000) //自定义消息处理
 
+//业务逻辑和流程,是随时可能发生改变的!!!
+//业务逻辑和流程,是随时可能发生改变的!!!
+//业务逻辑和流程,是随时可能发生改变的!!!
+
 class CClientController {
 public:
 	//获取全局唯一对象
@@ -48,44 +52,13 @@ public:
 	// 9 删除文件
 	// 1981 测试连接
 	//返回值,是命令号,如果小于0则是错误
-	int SendCommandPacket(int nCmd, bool bAutoClose = true, BYTE* pData = nullptr, size_t nLength = 0) {
-		CClientSocket* pClient = CClientSocket::getInstance();
-		if (!pClient->InitSocket()) return false;
-		pClient->Send(CPacket(nCmd, pData, nLength));
-		int cmd = DealCommand();
-		TRACE("%s:Ack:%d\r\n", __FUNCTION__, nCmd);
-		if (bAutoClose) { CloseSocket(); }
-		return cmd;
-	}
+	int SendCommandPacket(int nCmd, bool bAutoClose = true, BYTE* pData = nullptr, size_t nLength = 0);
 	int GetImage(CImage& image) {
 		CClientSocket* pClient = CClientSocket::getInstance();
 		return CCJAYTool::Byte2Image(image, pClient->GetPacket().strData);
 	}
 
-	int DownFile(CString strPath) {
-		CFileDialog dlg(FALSE, NULL,
-			strPath,OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY, NULL, &m_remoteDlg);// 创建文件对话框以选择保存路径
-		int result = dlg.DoModal();
-		if (result == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
-			m_strRemote = dlg.GetPathName();
-			m_strLocal = dlg.GetPathName();
-			m_hThreadDownload = (HANDLE)_beginthread(&CClientController::threadEntryForDownFile, 0, this);//参数1:线程的入口函数，必须是一个接受 void* 参数并返回 void 的函数
-			if (WaitForSingleObject(m_hThreadDownload, 0) == WAIT_TIMEOUT) {
-				return -1;
-			}
-			m_statusDlg.BeginWaitCursor();//光标设置为沙漏状态
-			m_statusDlg.m_info.SetWindowText(_T("命令正在执行中!"));
-			m_statusDlg.ShowWindow(SW_SHOW);// 显示状态对话框
-			m_statusDlg.CenterWindow(&m_remoteDlg);// 将对话框居中
-			m_statusDlg.SetActiveWindow();// 设置为活动窗口
-		}
-		else if (result == IDCANCEL) {
-			m_statusDlg.ShowWindow(SW_HIDE);
-			::MessageBox(NULL,_T("已取消下载文件!"), _T("提示!"), MB_OK);
-		}
-		m_statusDlg.EndWaitCursor();
-		return 0;
-	}
+	int DownFile(CString strPath);
 
 	void StartWatchScreen();
 
@@ -110,9 +83,11 @@ protected:
 	void threadFunc();
 	static unsigned __stdcall threadEntry(void* arg);
 	static void releaseInstance() {
+		TRACE("CClientController releaseInstance() had been called!\r\n");
 		if (m_instance != nullptr) {
 			delete m_instance;
 			m_instance = nullptr;
+			TRACE("CClientController had been deleted!\r\n");
 		}
 	}
 	LRESULT OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam);
@@ -145,6 +120,7 @@ private:
 	} MSGINFO;
 	//静态成员在类内声明,类外定义
 	typedef LRESULT(CClientController::* MSGFUNC)(UINT nMsg, WPARAM wParam, LPARAM lParam);//LRESULT是一个 ​32 位（或 64 位）有符号整数​（具体定义：typedef LONG_PTR LRESULT;）用于承载 ​消息处理的结果状态​ 或 ​特定数据​（如句柄、标志位等）,窗口过程是处理 Windows 消息（如鼠标点击、键盘输入）的回调函数 返回值 LRESULT​：表示消息处理结果（例如 0表示成功处理，非零值可能表示错误或特殊状态）。
+	static CClientController* m_instance;
 	static std::map <UINT, MSGFUNC> m_mapFunc;
 	CWatchDialog m_watchDlg;
 	CRemoteClientDlg m_remoteDlg;
@@ -158,11 +134,10 @@ private:
 	//下载文件的本地保存路径
 	CString m_strLocal;
 	unsigned m_nThreadID;
-	static CClientController* m_instance;
 	class CHelper {
 	public:
 		CHelper() {
-			CClientController::getInstance();
+			//CClientController::getInstance();
 		}
 		~CHelper() {
 			CClientController::releaseInstance();

@@ -63,8 +63,8 @@ BOOL CRemoteClientApp::InitInstance()
 	// TODO: 应适当修改该字符串，
 	// 例如修改为公司或组织名
 	SetRegistryKey(_T("应用程序向导生成的本地应用程序"));
-	CClientController::getInstance()->InitController();
-	INT_PTR nResponse = CClientController::getInstance()->Invoke(m_pMainWnd);//将m_remoteDlg设置为主窗口
+	CClientController::getInstance()->InitController();//构造单例类
+	INT_PTR nResponse = CClientController::getInstance()->Invoke(m_pMainWnd);//************将m_remoteDlg设置为主窗口
 	//m_pMainWnd​ 是 CWinApp（应用程序类）的一个成员变量，用于存储指向应用程序主窗口的指针
 
 	/*CRemoteClientDlg dlg;
@@ -90,6 +90,7 @@ BOOL CRemoteClientApp::InitInstance()
 	if (pShellManager != nullptr)
 	{
 		delete pShellManager;
+		TRACE("shellManager had been deleted!\r\n");
 	}
 
 #if !defined(_AFXDLL) && !defined(_AFX_NO_MFC_CONTROLS_IN_DIALOGS)
@@ -100,4 +101,3 @@ BOOL CRemoteClientApp::InitInstance()
 	//  而不是启动应用程序的消息泵。
 	return FALSE;
 }
-

@@ -19,6 +19,8 @@ public:
 		OutputDebugStringA(strOut.c_str());//Windows API 提供的调试输出函数，用于在 ​调试器​（如 Visual Studio 的“输出窗口”）或 ​调试工具​（如 DebugView）中打印字符串信息
 		OutputDebugStringA("Control Dump End!\r\n");
 	}
+
+	//将传入的二进制数据（strBuffer）解析为图像，并加载到 CImage对象中
 	static int Byte2Image(CImage& image, const std::string& strBuffer) {
 		BYTE* pData = (BYTE*)strBuffer.c_str();
 		HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);//申请全局内存
@@ -37,7 +39,7 @@ public:
 			if ((HBITMAP)image != NULL) image.Destroy();
 			image.Load(pStream);
 		}
-		return hRet;
+		return hRet;//成功时返回 S_OK（HRESULT类型）
 	}
 };
 

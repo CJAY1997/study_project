@@ -76,7 +76,6 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_COMMAND(ID_DOWNLOAD_FILE, &CRemoteClientDlg::OnDownloadFile) //WM_COMMAND
 	ON_COMMAND(ID_DELETE_FILE, &CRemoteClientDlg::OnDeleteFile) //WM_COMMAND
 	ON_COMMAND(ID_RUN_FILE, &CRemoteClientDlg::OnRunFile) //WM_COMMAND
-	ON_MESSAGE(WM_SEND_PACKET, &CRemoteClientDlg::OnSendPacket) //注册消息③,WM_SEND_PACKET对应的处理函数是OnSendPacket()
 	ON_BN_CLICKED(IDC_BTN_START_WATCH, &CRemoteClientDlg::OnBnClickedBtnStartWatch) //WM_COMMAND
 	ON_WM_TIMER()
 	ON_NOTIFY(IPN_FIELDCHANGED, IDC_IPADDRESS_SERV, &CRemoteClientDlg::OnIpnFieldchangedIpaddressServ)
@@ -115,15 +114,14 @@ BOOL CRemoteClientDlg::OnInitDialog()
 
 	// TODO: 在此添加额外的初始化代码
 	UpdateData();//控件的数据 → 拷贝到 类成员变量
-	m_server_address = 0x7F000001;//127.0.0.1
-	//m_server_address = 0xC0A8021E;//192.168.2.30
+	//m_server_address = 0x7F000001;//127.0.0.1
+	m_server_address = 0xC0A8021E;//192.168.2.30
 	m_nPort = _T("9527");
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
 	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性 类成员变量的数据 → 设置到 控件
 	m_dlgStatus.Create(IDD_DLG_STATUS, this);
 	m_dlgStatus.ShowWindow(SW_HIDE);
-	m_isFull = false;
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
 
@@ -338,37 +336,6 @@ void CRemoteClientDlg::OnRunFile() {
 	if (ret < 0) {
 		AfxMessageBox("打开文件命令执行失败!!");
 	}
-}
-
-LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam) {// ④ 实现消息处理函数
-	int ret{ 0 };
-	int cmd = wParam >> 1;
-	switch (cmd) {
-	case 4: {
-		CString strFile = (LPCSTR)lParam;
-		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
-		break;
-	}
-	case 5: {//鼠标操作
-		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1, (BYTE*)lParam, sizeof(MOUSEEV));
-		break;
-	}
-	case 6: {
-		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1);
-		break;
-	}
-	case 7: {
-		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1);
-		break;
-	}
-	case 8: {
-		ret = CClientController::getInstance()->SendCommandPacket(cmd, wParam & 1);
-		break;
-	}
-	default:
-		ret = -1;
-	}
-	return ret;
 }
 
 void CRemoteClientDlg::OnDownloadFile() {

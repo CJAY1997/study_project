@@ -4,10 +4,12 @@
 
 std::map <UINT, CClientController::MSGFUNC> CClientController::m_mapFunc;
 CClientController* CClientController::m_instance = nullptr;
+CClientController::CHelper CClientController::m_helper;
 
 CClientController* CClientController::getInstance() {
 	if (m_instance == nullptr) {
 		m_instance = new CClientController();
+		TRACE("CClientController size is %zu\r\n", sizeof(*m_instance));
 		struct { UINT nMsg; MSGFUNC func; } MsgFuncs[] = {
 			{WM_SEND_PACK,		&CClientController::OnSendPack},
 			{WM_SEND_DATA,		&CClientController::OnSendData},
@@ -76,6 +78,16 @@ void CClientController::threadFunc() {
 	}
 }
 
+int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength) {
+	CClientSocket* pClient = CClientSocket::getInstance();
+	if (!pClient->InitSocket()) return false;
+	pClient->Send(CPacket(nCmd, pData, nLength));
+	int cmd = DealCommand();
+	TRACE("%s:Ack:%d\r\n", __FUNCTION__, nCmd);
+	if (bAutoClose) { CloseSocket(); }
+	return cmd;
+}
+
 LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
 {
 	CClientSocket* pClient = CClientSocket::getInstance();
@@ -97,6 +109,31 @@ LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
 
 LRESULT CClientController::OnShowWatcher(UINT nMsg, WPARAM wParam, LPARAM lParam) {
 	return m_watchDlg.DoModal();
+}
+
+int CClientController::DownFile(CString strPath) {
+	CFileDialog dlg(FALSE, NULL,
+		strPath, OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY, NULL, &m_remoteDlg);// 创建文件对话框以选择保存路径
+	int result = dlg.DoModal();
+	if (result == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
+		m_strRemote = dlg.GetPathName();
+		m_strLocal = dlg.GetPathName();
+		m_hThreadDownload = (HANDLE)_beginthread(&CClientController::threadEntryForDownFile, 0, this);//参数1:线程的入口函数，必须是一个接受 void* 参数并返回 void 的函数
+		if (WaitForSingleObject(m_hThreadDownload, 0) == WAIT_TIMEOUT) {
+			return -1;
+		}
+		m_statusDlg.BeginWaitCursor();//光标设置为沙漏状态
+		m_statusDlg.m_info.SetWindowText(_T("命令正在执行中!"));
+		m_statusDlg.ShowWindow(SW_SHOW);// 显示状态对话框
+		m_statusDlg.CenterWindow(&m_remoteDlg);// 将对话框居中
+		m_statusDlg.SetActiveWindow();// 设置为活动窗口
+	}
+	else if (result == IDCANCEL) {
+		m_statusDlg.ShowWindow(SW_HIDE);
+		::MessageBox(NULL, _T("已取消下载文件!"), _T("提示!"), MB_OK);
+	}
+	m_statusDlg.EndWaitCursor();
+	return 0;
 }
 
 void CClientController::threadEntryForDownFile(void* arg) {
@@ -143,6 +180,18 @@ void CClientController::threadDownloadFile() {
 	m_remoteDlg.MessageBox(_T("文件下载完成!"), _T("完成"));
 }
 
+void CClientController::StartWatchScreen() {
+	m_isClosed = false;
+	//m_watchDlg.SetParent(&m_remoteDlg);
+	m_hThreadWatch = (HANDLE)_beginthread(&CClientController::threadEntryForWatchData, 0, this);
+	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
+	m_watchDlg.DoModal();
+	m_isClosed = true;
+	WaitForSingleObject(m_hThreadWatch, 500);
+	// 等待线程结束（需将 uintptr_t 转换为 HANDLE）
+	//??为什么要等待线程结束
+}
+
 void CClientController::threadEntryForWatchData(void* arg) {
 	CClientController* thiz = (CClientController*)arg;
 	thiz->threadWatchScreen();
@@ -152,12 +201,12 @@ void CClientController::threadEntryForWatchData(void* arg) {
 void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 	Sleep(50);
 	while (!m_isClosed) {
-		if (m_remoteDlg.isFull()==false)
+		if (m_watchDlg.isFull()==false)
 		{
 			int ret = SendCommandPacket(6);
 			if ( ret== 6) {
 				if (GetImage(m_remoteDlg.GetImage())==0) {
-					m_remoteDlg.SetImageStatus(true);
+					m_watchDlg.SetImageStatus(true);
 				}
 				else
 				{
@@ -167,16 +216,4 @@ void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 		}
 		Sleep(1);
 	}
-}
-
-void CClientController::StartWatchScreen() {
-	m_isClosed = false;
-	CWatchDialog dlg(&m_remoteDlg);
-	m_hThreadWatch = (HANDLE)_beginthread(&CClientController::threadEntryForWatchData, 0, this);
-	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
-	dlg.DoModal();
-	m_isClosed = true;
-	WaitForSingleObject(m_hThreadWatch, 500);
-	// 等待线程结束（需将 uintptr_t 转换为 HANDLE）
-	//??为什么要等待线程结束
 }
