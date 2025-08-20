@@ -3,11 +3,12 @@
 #include "framework.h"
 #include <string>
 #include <vector>
-#define BUFFER_SIZE 2048000
-//constexpr size_t BUFFER_SIZE = 2048000;
+#include <map>
+#include <list>
+//#define BUFFER_SIZE 2048000
+constexpr size_t BUFFER_SIZE = 2048000;
 
 std::string GetErrInfo(int wsaErrCode);
-void Dump(BYTE* pData, size_t nSize);
 
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
@@ -15,7 +16,7 @@ void Dump(BYTE* pData, size_t nSize);
 class CPacket {
 public:
 	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
-	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {//打包
+	CPacket(WORD nCmd, const BYTE* pData, size_t nSize, HANDLE hEvent) {//打包
 		sHead = 0xFEFF;
 		nLength = nSize + 4; // 
 		sCmd = nCmd;
@@ -30,15 +31,18 @@ public:
 		for (size_t j = 0; j < strData.size(); j++) {
 			sSum += BYTE(strData[j]) & 0xFF;
 		}
+		this->hEvent = hEvent;
 	}
-	CPacket(const CPacket& pack) {//拷贝构造函数
-		sHead = pack.sHead;
-		nLength = pack.nLength;
-		sCmd = pack.sCmd;
-		strData = pack.strData;
-		sSum = pack.sSum;
+	CPacket(const CPacket& other) {//拷贝构造函数
+		sHead = other.sHead;
+		nLength = other.nLength;
+		sCmd = other.sCmd;
+		strData = other.strData;
+		sSum = other.sSum;
+		hEvent = other.hEvent;
 	}
-	CPacket(const BYTE* pData, size_t& nSize) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
+	//解包
+	CPacket(const BYTE* pData, size_t& nSize) :hEvent(INVALID_HANDLE_VALUE) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
 		size_t i = 0;
 		for (; i < nSize; i++) {
 			if (*(WORD*)(pData + i) == 0xFEFF) {
@@ -73,13 +77,14 @@ public:
 		}
 		nSize = 0;
 	}
-	CPacket& operator=(const CPacket& pack) {//重载=运算符
-		if (this != &pack) {
-			sHead = pack.sHead;
-			nLength = pack.nLength;
-			sCmd = pack.sCmd;
-			strData = pack.strData;
-			sSum = pack.sSum;
+	CPacket& operator=(const CPacket& other) {//重载=运算符
+		if (this != &other) {
+			sHead = other.sHead;
+			nLength = other.nLength;
+			sCmd = other.sCmd;
+			strData = other.strData;
+			sSum = other.sSum;
+			hEvent = other.hEvent;
 		}
 		return*this;
 	}
@@ -102,6 +107,7 @@ public:
 	std::string strData;//包数据
 	WORD sSum;//和校验  2
 	//std::string strOut;//整个包的数据
+	HANDLE hEvent;
 };
 #pragma pack(pop)
 
@@ -231,6 +237,11 @@ public:
 		m_nPort = nPort;
 	}
 private:
+	std::list<CPacket> m_lstSend;
+	std::map<HANDLE, std::list<CPacket>> m_mapAck;//不用vector:list不会因为Cpaket数量变多消耗时间变大,list时间差不多
+	//std::vector在末尾插入和删除操作非常快（摊销 O(1)），但在中间或开头插入和删除会导致大量元素搬移，性能较差（O(n)）。
+	//std::list在任何位置插入和删除操作都是 O(1)，只需调整指针，但需要先找到插入或删除位置（O(n)）。
+	//如果需要快速随机访问：选择 std::vector 或数组。如果需要频繁插入和删除：选择 std::list，但注意其随机访问性能较差。O(n)
 	int m_nIP;//地址
 	int m_nPort;//端口
 	std::vector<char> m_buffer;
@@ -251,8 +262,12 @@ private:
 		m_buffer.resize(BUFFER_SIZE);
 		memset(m_buffer.data(), 0, BUFFER_SIZE);
 	}
+	static void threadEntry(void* arg);
+	void threadFunc();
+
 	~CClientSocket() {
 		WSACleanup();
+		m_sock = INVALID_SOCKET;
 		closesocket(m_sock);
 	}
 	bool InitSockEnv() {

@@ -8,8 +8,7 @@
 /RemoteCtrl/RemoteCtrl/test2025.jpg
 /RemoteCtrl/RemoteCtrl/RemoteCtrl.aps
 *.obj
-/RemoteCtrl/.vs/RemoteCtrl/CopilotIndices/17.14.878.3237/*.db
-CodeChunks.db
+/RemoteCtrl/.vs/
 *.vsidx
 *.db
 *.suo

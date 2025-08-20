@@ -34,7 +34,7 @@ LRESULT CClientController::SendMessage(MSG msg)
 	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//唯一的,可以替代uuid
 	MSGINFO info(msg);
 	PostThreadMessage(m_nThreadID, WM_SEND_MESSAGE, (WPARAM)&info, (LPARAM)&hEvent);//将消息放入目标线程的消息队列，调用线程非阻塞
-	WaitForSingleObject(hEvent, INFINITE);
+	WaitForSingleObject(hEvent, INFINITE);//等待hevent事件
 	return info.result;
 }
 
@@ -81,7 +81,9 @@ void CClientController::threadFunc() {
 int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength) {
 	CClientSocket* pClient = CClientSocket::getInstance();
 	if (!pClient->InitSocket()) return false;
-	pClient->Send(CPacket(nCmd, pData, nLength));
+	HANDLE hEvent = CreateEvent(NULL,TRUE,FALSE,NULL);
+	//TODO:不应该直接发送,而是投入队列
+	pClient->Send(CPacket(nCmd, pData, nLength, hEvent));
 	int cmd = DealCommand();
 	TRACE("%s:Ack:%d\r\n", __FUNCTION__, nCmd);
 	if (bAutoClose) { CloseSocket(); }

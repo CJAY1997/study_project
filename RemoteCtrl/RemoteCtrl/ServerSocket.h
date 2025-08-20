@@ -29,8 +29,8 @@ public:
 		while (true) {
 			if (AcceptClient()==false) {
 				if (count >= 3) return -2;
+				count++;
 			}
-			count++;
 			int ret = DealCommand();
 			if (ret > 0) {
 				m_callback(m_arg, ret, lstPackets, m_packet);//调用函数指针
