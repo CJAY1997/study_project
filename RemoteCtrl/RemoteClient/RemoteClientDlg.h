@@ -12,6 +12,7 @@ class CRemoteClientDlg : public CDialogEx
 	// 构造
 public:
 	CRemoteClientDlg(CWnd* pParent = nullptr);	// 标准构造函数
+	CImage& GetImage() { return m_image; }
 
 // 对话框数据
 #ifdef AFX_DESIGN_TIME
@@ -20,8 +21,6 @@ public:
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV 支持
-public:
-	CImage& GetImage() {return m_image;}
 	
 private:
 	CImage m_image;//缓存

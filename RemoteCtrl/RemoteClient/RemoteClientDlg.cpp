@@ -179,6 +179,17 @@ void CRemoteClientDlg::OnBnClickedBtnTest()
 	CClientController::getInstance()->SendCommandPacket(1981);
 }
 
+CString CRemoteClientDlg::GetPath(HTREEITEM hTree) {
+	CString strRet, strTmp;
+	do {
+		strTmp = m_Tree.GetItemText(hTree);
+		strRet = strTmp + "\\" + strRet;
+		hTree = m_Tree.GetParentItem(hTree);
+	} while (hTree != NULL);
+	TRACE("[PATH]= %s \r\n", strRet);
+	return strRet;
+}
+
 void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 {
 	int ret = CClientController::getInstance()->SendCommandPacket(1);
@@ -200,17 +211,6 @@ void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 		}
 		dr += drivers[i];
 	}
-}
-
-CString CRemoteClientDlg::GetPath(HTREEITEM hTree) {
-	CString strRet, strTmp;
-	do {
-		strTmp = m_Tree.GetItemText(hTree);
-		strRet = strTmp + "\\" + strRet;
-		hTree = m_Tree.GetParentItem(hTree);
-	} while (hTree != NULL);
-	TRACE("[PATH]= %s \r\n", strRet);
-	return strRet;
 }
 
 void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
@@ -352,15 +352,13 @@ void CRemoteClientDlg::OnDownloadFile() {
 
 void CRemoteClientDlg::OnBnClickedBtnStartWatch() {
 	CClientController::getInstance()->StartWatchScreen();
-
 }
 
 void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent) {
 	CDialogEx::OnTimer(nIDEvent);
 }
 
-void CRemoteClientDlg::OnIpnFieldchangedIpaddressServ(NMHDR* pNMHDR, LRESULT* pResult)
-{
+void CRemoteClientDlg::OnIpnFieldchangedIpaddressServ(NMHDR* pNMHDR, LRESULT* pResult) {
 	LPNMIPADDRESS pIPAddr = reinterpret_cast<LPNMIPADDRESS>(pNMHDR);
 	// TODO: 在此添加控件通知处理程序代码
 	*pResult = 0;
@@ -369,9 +367,7 @@ void CRemoteClientDlg::OnIpnFieldchangedIpaddressServ(NMHDR* pNMHDR, LRESULT* pR
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
 }
 
-
-void CRemoteClientDlg::OnEnChangeEditPort()
-{
+void CRemoteClientDlg::OnEnChangeEditPort() {
 	UpdateData();//将对话框两个变量更新到后台
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));

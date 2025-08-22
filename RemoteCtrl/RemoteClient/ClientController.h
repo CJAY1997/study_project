@@ -7,8 +7,8 @@
 #include <map>
 #include "CJAYTool.h"
 
-#define WM_SEND_PACK (WM_USER+1)//发送包数据
-#define WM_SEND_DATA (WM_USER+2)//发送数据
+//#define WM_SEND_PACK (WM_USER+1)//发送包数据
+//#define WM_SEND_DATA (WM_USER+2)//发送数据
 #define WM_SHOW_STATUS (WM_USER+3) //展示状态
 #define WM_SHOW_WATCH (WM_USER+4) //远程监控
 #define WM_SEND_MESSAGE (WM_USER+0x1000) //自定义消息处理
@@ -36,11 +36,6 @@ public:
 	void CloseSocket() {
 		CClientSocket::getInstance()->CloseSocket();
 	}
-	bool SendPacket(const CPacket& pack) {
-		CClientSocket* pClient = CClientSocket::getInstance();
-		if (!pClient->InitSocket()) return false;
-		pClient->Send(pack);
-	}
 	// 1 查看磁盘分区
 	// 2 查看指定目录下的文件
 	// 3 打开文件
@@ -52,24 +47,23 @@ public:
 	// 9 删除文件
 	// 1981 测试连接
 	//返回值,是命令号,如果小于0则是错误
-	int SendCommandPacket(int nCmd, bool bAutoClose = true, BYTE* pData = nullptr, size_t nLength = 0);
+	int SendCommandPacket(int nCmd, bool bAutoClose = true, BYTE* pData = nullptr, size_t nLength = 0, std::list<CPacket>* plstPacks = nullptr);
+
 	int GetImage(CImage& image) {
 		CClientSocket* pClient = CClientSocket::getInstance();
 		return CCJAYTool::Byte2Image(image, pClient->GetPacket().strData);
 	}
 
 	int DownFile(CString strPath);
-
 	void StartWatchScreen();
 
 protected:
-	static void threadEntryForDownFile(void* arg);
+	static void threadEntryForDownFile(void* arg);//线程入口函数：线程入口函数必须是非成员函数或静态成员函数。所以不会有this指针,所以在类内只能定义为static成员函数
 	void threadDownloadFile();
-	static void threadEntryForWatchData(void* arg);//线程入口函数：线程入口函数必须是非成员函数或静态成员函数。所以不会有this指针,所以在类内只能定义为static成员函数
+	static void threadEntryForWatchData(void* arg);
 	void threadWatchScreen();
-	CClientController() ://构造函数
-		m_statusDlg(&m_remoteDlg),
-		m_watchDlg(&m_remoteDlg)
+	//构造函数
+	CClientController() : m_statusDlg(&m_remoteDlg), m_watchDlg(&m_remoteDlg)
 	{
 		m_isClosed = true;
 		m_hThread = INVALID_HANDLE_VALUE;
@@ -90,8 +84,6 @@ protected:
 			TRACE("CClientController had been deleted!\r\n");
 		}
 	}
-	LRESULT OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam);
-	LRESULT OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam);
 	LRESULT OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam);
 	LRESULT OnShowWatcher(UINT nMsg, WPARAM wParam, LPARAM lParam);
 private:
@@ -129,10 +121,8 @@ private:
 	HANDLE m_hThreadDownload;
 	HANDLE m_hThreadWatch;
 	bool m_isClosed;//监视是否关闭
-	//下载文件的远程路径
-	CString m_strRemote;
-	//下载文件的本地保存路径
-	CString m_strLocal;
+	CString m_strRemote;//下载文件的远程路径
+	CString m_strLocal;//下载文件的本地保存路径
 	unsigned m_nThreadID;
 	class CHelper {
 	public:

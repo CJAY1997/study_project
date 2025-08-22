@@ -11,8 +11,6 @@ CClientController* CClientController::getInstance() {
 		m_instance = new CClientController();
 		TRACE("CClientController size is %zu\r\n", sizeof(*m_instance));
 		struct { UINT nMsg; MSGFUNC func; } MsgFuncs[] = {
-			{WM_SEND_PACK,		&CClientController::OnSendPack},
-			{WM_SEND_DATA,		&CClientController::OnSendData},
 			{WM_SHOW_STATUS,	&CClientController::OnShowStatus},
 			{WM_SHOW_WATCH,		&CClientController::OnShowWatcher},
 			{(UINT)-1,				NULL}
@@ -78,31 +76,34 @@ void CClientController::threadFunc() {
 	}
 }
 
-int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength) {
+int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, std::list<CPacket>* plstPacks) {
 	CClientSocket* pClient = CClientSocket::getInstance();
-	if (!pClient->InitSocket()) return false;
-	HANDLE hEvent = CreateEvent(NULL,TRUE,FALSE,NULL);
+	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//安全属性,手动重置标志(BOOL),初始状态(BOOL),事件名称
 	//TODO:不应该直接发送,而是投入队列
-	pClient->Send(CPacket(nCmd, pData, nLength, hEvent));
-	int cmd = DealCommand();
-	TRACE("%s:Ack:%d\r\n", __FUNCTION__, nCmd);
-	if (bAutoClose) { CloseSocket(); }
-	return cmd;
+	std::list<CPacket> lstPacks;//应答结果包
+	if (plstPacks == nullptr) {
+		plstPacks = &lstPacks;
+	}
+	pClient->SendPacket(CPacket(nCmd, pData, nLength, hEvent), *plstPacks);
+	if (plstPacks->size() > 0) {
+		return plstPacks->front().sCmd;
+	}
+	return -1;
 }
 
-LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
-{
-	CClientSocket* pClient = CClientSocket::getInstance();
-	CPacket* pPacket = (CPacket*)wParam;
-	return pClient->Send(*pPacket);
-}
+//LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
+//{
+//	CClientSocket* pClient = CClientSocket::getInstance();
+//	CPacket* pPacket = (CPacket*)wParam;
+//	return pClient->Send(*pPacket);
+//}
 
-LRESULT CClientController::OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam)
-{
-	CClientSocket* pClient = CClientSocket::getInstance();
-	char* pBuffer = (char*)wParam;
-	return pClient->Send(pBuffer,(size_t)lParam);
-}
+//LRESULT CClientController::OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam)
+//{
+//	CClientSocket* pClient = CClientSocket::getInstance();
+//	char* pBuffer = (char*)wParam;
+//	return pClient->Send(pBuffer, (size_t)lParam);
+//}
 
 LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -203,11 +204,11 @@ void CClientController::threadEntryForWatchData(void* arg) {
 void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 	Sleep(50);
 	while (!m_isClosed) {
-		if (m_watchDlg.isFull()==false)
-		{
-			int ret = SendCommandPacket(6);
-			if ( ret== 6) {
-				if (GetImage(m_remoteDlg.GetImage())==0) {
+		if (m_watchDlg.isFull() == false) {
+			std::list<CPacket> lstPacks;
+			int ret = SendCommandPacket(6, true, NULL, 0, &lstPacks);
+			if (ret == 6) {
+				if (CCJAYTool::Byte2Image(m_remoteDlg.GetImage(), lstPacks.front().strData) == 0) {
 					m_watchDlg.SetImageStatus(true);
 				}
 				else
