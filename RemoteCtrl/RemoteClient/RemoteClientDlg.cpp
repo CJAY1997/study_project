@@ -114,8 +114,8 @@ BOOL CRemoteClientDlg::OnInitDialog()
 
 	// TODO: 在此添加额外的初始化代码
 	UpdateData();//控件的数据 → 拷贝到 类成员变量
-	//m_server_address = 0x7F000001;//127.0.0.1
-	m_server_address = 0xC0A8021E;//192.168.2.30
+	m_server_address = 0x7F000001;//127.0.0.1
+	//m_server_address = 0xC0A8021E;//192.168.2.30
 	m_nPort = _T("9527");
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
@@ -262,7 +262,7 @@ void CRemoteClientDlg::LoadFileFinfo() {
 		if (cmd < 0) break;
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 	}
-	CClientController::getInstance()->CloseSocket();
+	//CClientController::getInstance()->CloseSocket();
 	TRACE("Client: 目录%s文件数为 = [%d]\r\n", strPath, Count);
 }
 
@@ -283,7 +283,7 @@ void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
 		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 		continue;
 	}
-	CClientController::getInstance()->CloseSocket();
+	//CClientController::getInstance()->CloseSocket();
 }
 
 void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键单击

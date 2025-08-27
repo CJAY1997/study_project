@@ -59,24 +59,18 @@ BOOL CWatchDialog::OnInitDialog()
 void CWatchDialog::OnTimer(UINT_PTR nIDEvent)//控件消息添加WM_TIMER, OnInitDialog()设置时间间隔
 {
 	if (nIDEvent == 0) {//只处理 ID 为 0 的定时器
-		CClientController* pParent = CClientController::getInstance();
 		if (m_isFull) {
 			CRect rect;
 			m_picture.GetClientRect(rect);
 			//显示图片  设备上下文DC:DeviceContext:文字\图形\绘制\背景
 			//pParent->GetImage().BitBlt(m_picture.GetDC()->GetSafeHdc(), 0, 0, SRCCOPY);//绘制
-			CImage image;
-			pParent->GetImage(image);
-			if (m_nObjHeight == -1) {
-				m_nObjHeight = image.GetHeight();
-			}
-			if (m_nObjWidth == -1) {
-				m_nObjWidth = image.GetWidth();
-			}
-			image.StretchBlt(
+			m_nObjHeight = m_image.GetHeight();
+			m_nObjWidth = m_image.GetWidth();
+			m_image.StretchBlt(
 				m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
 			m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
-			image.Destroy();//绘制完销毁
+			TRACE("更新图片完成%dX%d %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
+			m_image.Destroy();//绘制完销毁
 			m_isFull = false;
 		}
 	}

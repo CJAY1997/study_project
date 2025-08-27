@@ -6,7 +6,7 @@
 #include <map>
 #include <list>
 //#define BUFFER_SIZE 2048000
-constexpr size_t BUFFER_SIZE = 2048000;
+constexpr int BUFFER_SIZE = 2048000;
 
 std::string GetErrInfo(int wsaErrCode);
 
@@ -44,7 +44,7 @@ public:
 	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent() {}
 	CPacket(WORD nCmd, const BYTE* pData, size_t nSize, HANDLE hEvent) {//打包
 		sHead = 0xFEFF;
-		nLength = nSize + 4; // 
+		nLength = nSize + 4; // 字符串长度size+4(cmd+size)
 		sCmd = nCmd;
 		if (nSize > 0) {
 			strData.resize(nSize);
@@ -129,7 +129,7 @@ public:
 	~CPacket() {}
 public:
 	WORD sHead;//固定位0xFEFF   2
-	DWORD nLength;//包长度(从控制命令开始,到和校验结束) 4 + nLength
+	DWORD nLength;//包长度(从控制命令开始,到和校验结束)字符串长度size+4(cmd+size)
 	WORD sCmd;//控制命令  2 最大2^16-1=65535
 	std::string strData;//包数据
 	WORD sSum;//和校验  2
@@ -187,7 +187,7 @@ public:
 			index += len;// 更新总未处理数据长度
 			len = index;
 			TRACE("client recv len = %d(0x%08X) index = %d(0x%08X)\r\n", len, len, index, index);
-			m_packet = CPacket((BYTE*)buffer, len);
+			m_packet = CPacket((BYTE*)buffer, len);//解包成功返回len>0
 			TRACE("Client recv Command %d\r\n", m_packet.sCmd);
 			if (len > 0) {
 				memmove(buffer, buffer + len, index - len);
@@ -198,24 +198,7 @@ public:
 		return -1;
 	}
 
-	bool SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks) {
-		if (m_sock == INVALID_SOCKET) {
-			if (InitSocket() == false) return false;
-			_beginthread(&CClientSocket::threadEntry, 0, this);
-		}
-		m_lstSend.push_back(pack);
-		WaitForSingleObject(pack.hEvent, INFINITE);//阻塞在这了
-		std::map<HANDLE, std::list<CPacket>>::iterator it = m_mapAck.find(pack.hEvent);
-		if (it != m_mapAck.end()) {
-			std::list<CPacket>::iterator i;
-			for (i = it->second.begin(); i != it->second.end(); i++) {
-				lstPacks.push_back(*i);
-			}
-			m_mapAck.erase(it);
-			return true;
-		}
-		return false;
-	}
+	bool SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks, bool isAutoClosed = true);
 
 	bool GetFilePath(std::string& strPath) {
 		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))
@@ -248,12 +231,14 @@ public:
 		}
 	}
 private:
+	bool m_bAutoClose;
 	static CClientSocket* m_instance;
 	std::list<CPacket> m_lstSend;//发送列表
 	std::map<HANDLE, std::list<CPacket>> m_mapAck;//不用vector:list不会因为Cpaket数量变多消耗时间变大,list时间差不多
 	//std::vector在末尾插入和删除操作非常快（摊销 O(1)），但在中间或开头插入和删除会导致大量元素搬移，性能较差（O(n)）。
 	//std::list在任何位置插入和删除操作都是 O(1)，只需调整指针，但需要先找到插入或删除位置（O(n)）。
 	//如果需要快速随机访问：选择 std::vector 或数组。如果需要频繁插入和删除：选择 std::list，但注意其随机访问性能较差。O(n)
+	std::map<HANDLE, bool> m_mapAutoClosed;
 	int m_nIP;//地址
 	int m_nPort;//端口
 	std::vector<char> m_buffer;
@@ -273,15 +258,8 @@ private:
 		pack.Data(strOut);//strOut是传出参数
 		return send(m_sock, strOut.c_str(), strOut.size(), 0) > 0;
 	}
-
-	CClientSocket& operator=(const CClientSocket& other) {}
-	CClientSocket(const CClientSocket& other) {
-		m_sock = other.m_sock;
-		m_nIP = other.m_nIP;
-		m_nPort = other.m_nPort;
-	}
-	CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET)
-	{
+	//构造函数
+	CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET),m_bAutoClose(true) {
 		if (InitSockEnv() == FALSE) {
 			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"), MB_OK | MB_ICONERROR);
 			exit(0);
@@ -289,6 +267,14 @@ private:
 		m_buffer.resize(BUFFER_SIZE);
 		memset(m_buffer.data(), 0, BUFFER_SIZE);
 	}
+	//拷贝构造函数
+	CClientSocket(const CClientSocket& other) {
+		m_bAutoClose = other.m_bAutoClose;
+		m_sock = other.m_sock;
+		m_nIP = other.m_nIP;
+		m_nPort = other.m_nPort;
+	}
+	CClientSocket& operator=(const CClientSocket& other) {}//赋值运算符
 	~CClientSocket() {
 		WSACleanup();
 		m_sock = INVALID_SOCKET;

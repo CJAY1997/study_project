@@ -3,7 +3,8 @@
 #include "framework.h"
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)
-#define BUFFER_SIZE 4096
+//#define BUFFER_SIZE 4096
+constexpr int BUFFER_SIZE = 2048000;
 
 class CPacket {
 public:
@@ -71,13 +72,13 @@ public:
 		nSize = 0;//表示没有解析到
 	}
 
-	CPacket& operator=(const CPacket& pack) {//重载=运算符
-		if (this != &pack) {
-			sHead = pack.sHead;
-			nLength = pack.nLength;
-			sCmd = pack.sCmd;
-			strData = pack.strData;
-			sSum = pack.sSum;
+	CPacket& operator=(const CPacket& other) {//重载=运算符
+		if (this != &other) {
+			sHead = other.sHead;
+			nLength = other.nLength;
+			sCmd = other.sCmd;
+			strData = other.strData;
+			sSum = other.sSum;
 		}
 		return*this;
 	}

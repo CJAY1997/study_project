@@ -72,7 +72,7 @@ protected:
 	}
 
 	int DealCommand() {
-		if (m_client == -1)return -1;
+		if (m_client == -1) return -1;
 		char* buffer = new char[BUFFER_SIZE];
 		if (buffer == NULL) {
 			TRACE("内存不足!\r\n");
@@ -89,9 +89,9 @@ protected:
 			TRACE("recv : %d\r\n", len);// debug接收数据正常
 			index += len;// 更新总未处理数据长度
 			len = index;
-			m_packet = CPacket((BYTE*)buffer, len); //问题在这
+			m_packet = CPacket((BYTE*)buffer, len);
 			if (len > 0) {
-				memmove(buffer, buffer + len, BUFFER_SIZE - len);//将后面解析到的有用数据移动到前面(删除废数据,如果有的话)*dest**​：目标内存地址（拷贝到哪）。​** src** ​：源内存地址（从哪拷贝）。​** count** ​：要拷贝的字节数。
+				memmove(buffer, buffer + len, BUFFER_SIZE - len);//将后面解析到的有用数据移动到前面(删除废数据,如果有的话)
 				index -= len;
 				delete[] buffer;
 				return m_packet.sCmd;

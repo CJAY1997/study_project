@@ -16,7 +16,12 @@ CClientController* CClientController::getInstance() {
 			{(UINT)-1,				NULL}
 		};
 		for (int i = 0; MsgFuncs[i].func != NULL; i++) {
+			// 传统写法
 			m_instance->m_mapFunc.insert(std::pair<UINT, MSGFUNC>(MsgFuncs[i].nMsg, MsgFuncs[i].func));
+			//m_instance->m_mapFunc.insert(std::make_pair(MsgFuncs[i].nMsg, MsgFuncs[i].func));//make_pair自动推导类型
+			//// 现代C++推荐写法
+			//m_instance->m_mapFunc.insert({ MsgFuncs[i].nMsg, MsgFuncs[i].func });//更简洁
+			//m_instance->m_mapFunc.emplace(MsgFuncs[i].nMsg, MsgFuncs[i].func);;//更高效,用于在容器中“原地构造”元素。它接受构造元素所需的参数，容器在内部直接用这些参数构造元素对象，避免了额外的拷贝或移动
 		}
 	}
 	return m_instance;
@@ -33,6 +38,7 @@ LRESULT CClientController::SendMessage(MSG msg)
 	MSGINFO info(msg);
 	PostThreadMessage(m_nThreadID, WM_SEND_MESSAGE, (WPARAM)&info, (LPARAM)&hEvent);//将消息放入目标线程的消息队列，调用线程非阻塞
 	WaitForSingleObject(hEvent, INFINITE);//等待hevent事件
+	CloseHandle(hEvent);
 	return info.result;
 }
 
@@ -76,7 +82,8 @@ void CClientController::threadFunc() {
 	}
 }
 
-int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, std::list<CPacket>* plstPacks) {
+int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, std::list<CPacket>* plstPacks) {//pData = nullptr, nLength = 0
+	TRACE("Client: nCmd = %d %s start %lld\r\n",nCmd, __FUNCTION__, GetTickCount64());
 	CClientSocket* pClient = CClientSocket::getInstance();
 	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//安全属性,手动重置标志(BOOL),初始状态(BOOL),事件名称
 	//TODO:不应该直接发送,而是投入队列
@@ -84,10 +91,13 @@ int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData,
 	if (plstPacks == nullptr) {
 		plstPacks = &lstPacks;
 	}
+	CloseHandle(hEvent);//回收事件句柄,防止资源耗尽
 	pClient->SendPacket(CPacket(nCmd, pData, nLength, hEvent), *plstPacks);
 	if (plstPacks->size() > 0) {
+		TRACE("Client: nCmd = %d %s end %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 		return plstPacks->front().sCmd;
 	}
+	TRACE("Client: nCmd = %d %s end %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 	return -1;
 }
 
@@ -208,8 +218,11 @@ void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 			std::list<CPacket> lstPacks;
 			int ret = SendCommandPacket(6, true, NULL, 0, &lstPacks);
 			if (ret == 6) {
-				if (CCJAYTool::Byte2Image(m_remoteDlg.GetImage(), lstPacks.front().strData) == 0) {
+
+				if (CCJAYTool::Byte2Image(m_watchDlg.GetImage(), lstPacks.front().strData) == 0) {
 					m_watchDlg.SetImageStatus(true);
+					TRACE("成功设置图片 %08X\r\n",(HBITMAP)m_watchDlg.GetImage());
+					TRACE("和校验%: %08X\r\n", lstPacks.front().sSum);
 				}
 				else
 				{

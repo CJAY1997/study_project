@@ -12,7 +12,6 @@ class CRemoteClientDlg : public CDialogEx
 	// 构造
 public:
 	CRemoteClientDlg(CWnd* pParent = nullptr);	// 标准构造函数
-	CImage& GetImage() { return m_image; }
 
 // 对话框数据
 #ifdef AFX_DESIGN_TIME
@@ -23,14 +22,12 @@ protected:
 	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV 支持
 	
 private:
-	CImage m_image;//缓存
 	bool m_isClosed;//监视是否关闭
 private:
 	void LoadFileCurrent();
 	void LoadFileFinfo();
 	CString GetPath(HTREEITEM hTree);
 	void DeleteTreeChildrenItem(HTREEITEM hTree);
-	
 protected:
 	HICON m_hIcon;
 	CStatusDlg m_dlgStatus;
