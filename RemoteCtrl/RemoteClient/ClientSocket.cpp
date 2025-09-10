@@ -77,6 +77,7 @@ void CClientSocket::threadFunc() {
 				TRACE("发送失败!!!\r\n");
 				continue;
 			}
+
 			std::map<HANDLE, std::list<CPacket>&>::iterator it = m_mapAck.find(head.hEvent);
 			//返回一个 std::pair<iterator, bool>：iterator：指向插入元素的位置。bool：如果插入成功(map中不存在)返回 true，如果键已存在则返回false。
 			//if (it != m_mapAck.end()) {//1.如果找到了指定的键，则返回指向该键值对的迭代器2.如果没有找到指定的键，则返回 map.end()（即指向容器末尾的迭代器）
