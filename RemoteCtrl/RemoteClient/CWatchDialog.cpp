@@ -19,9 +19,7 @@ CWatchDialog::CWatchDialog(CWnd* pParent /*=nullptr*/)
 	m_nObjHeight = -1;
 }
 
-CWatchDialog::~CWatchDialog()
-{
-}
+CWatchDialog::~CWatchDialog(){}
 
 void CWatchDialog::DoDataExchange(CDataExchange* pDX)
 {
@@ -69,7 +67,7 @@ void CWatchDialog::OnTimer(UINT_PTR nIDEvent)//控件消息添加WM_TIMER, OnIni
 			m_image.StretchBlt(
 				m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
 			m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
-			TRACE("更新图片完成%dX%d %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
+			TRACE("更新图片完成 (%d)*(%d) %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
 			m_image.Destroy();//绘制完销毁
 			m_isFull = false;
 		}

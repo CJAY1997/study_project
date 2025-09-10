@@ -27,13 +27,12 @@ CClientController* CClientController::getInstance() {
 	return m_instance;
 }
 
-int CClientController::Invoke(CWnd*& m_pMainWnd) {
+int CClientController::Invoke(CWnd*& m_pMainWnd) {//Invoke调用的意思
 	m_pMainWnd = &m_remoteDlg;// m_remoteDlg设置为主窗口
 	return m_remoteDlg.DoModal();
 }
 
-LRESULT CClientController::SendMessage(MSG msg)
-{
+LRESULT CClientController::SendMessage(MSG msg) {
 	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//唯一的,可以替代uuid
 	MSGINFO info(msg);
 	PostThreadMessage(m_nThreadID, WM_SEND_MESSAGE, (WPARAM)&info, (LPARAM)&hEvent);//将消息放入目标线程的消息队列，调用线程非阻塞
@@ -50,6 +49,7 @@ int CClientController::InitController() {
 
 unsigned __stdcall CClientController::threadEntry(void* arg) {
 	CClientController* thiz = (CClientController*)arg;
+	TRACE("消息循环线程开始执行.....\r\n");
 	thiz->threadFunc();
 	_endthreadex(0);
 	return 0;
@@ -58,6 +58,7 @@ unsigned __stdcall CClientController::threadEntry(void* arg) {
 void CClientController::threadFunc() {
 	MSG msg;
 	while (::GetMessage(&msg, NULL, 0, 0)) {//消息循环
+		TRACE("消息循环线程执行中.....\r\n");
 		::TranslateMessage(&msg);// 消息转换-转换键盘消息为字符格式（WM_KEYDOWN→ WM_CHAR）
 		::DispatchMessage(&msg);//消息分发	调用目标窗口的 WndProc处理消息。将消息发送到窗口过程以进行处理。
 		if (msg.message == WM_SEND_MESSAGE) {
@@ -71,7 +72,7 @@ void CClientController::threadFunc() {
 			else {
 				pmsg->result = -1;
 			}
-			SetEvent(hEvent);
+			SetEvent(hEvent);//通知外面有一个包可以收
 		}
 		else {
 			std::map<UINT, MSGFUNC>::iterator it = m_mapFunc.find(msg.message);
@@ -82,38 +83,26 @@ void CClientController::threadFunc() {
 	}
 }
 
-int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, std::list<CPacket>* plstPacks) {//pData = nullptr, nLength = 0
-	TRACE("Client: nCmd = %d %s start %lld\r\n",nCmd, __FUNCTION__, GetTickCount64());
+int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, std::list<CPacket>* plstPacks) {//pData = nullptr, nLength = 0, plstPacks=nullptr
+	TRACE("客户端发送命令: nCmd = %d %s start %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 	CClientSocket* pClient = CClientSocket::getInstance();
-	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//安全属性,手动重置标志(BOOL),初始状态(BOOL),事件名称
 	//TODO:不应该直接发送,而是投入队列
-	std::list<CPacket> lstPacks;//应答结果包
-	if (plstPacks == nullptr) {
+	std::list<CPacket> lstPacks;//应答结果包,外部传进来的
+	if (plstPacks == nullptr) {//外部关心应答就是传进来的plstPacks,不关心就是这个函数里的局部变量
 		plstPacks = &lstPacks;
 	}
+	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//安全属性,手动重置标志(BOOL),初始状态(BOOL),事件名称
+	pClient->SendPacket(CPacket(nCmd, pData, nLength, hEvent), *plstPacks, bAutoClose);
 	CloseHandle(hEvent);//回收事件句柄,防止资源耗尽
-	pClient->SendPacket(CPacket(nCmd, pData, nLength, hEvent), *plstPacks);
 	if (plstPacks->size() > 0) {
-		TRACE("Client: nCmd = %d %s end %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
+		TRACE("客户端收到返回命令: nCmd = %d %s end %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 		return plstPacks->front().sCmd;
 	}
 	TRACE("Client: nCmd = %d %s end %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 	return -1;
 }
 
-//LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
-//{
-//	CClientSocket* pClient = CClientSocket::getInstance();
-//	CPacket* pPacket = (CPacket*)wParam;
-//	return pClient->Send(*pPacket);
-//}
 
-//LRESULT CClientController::OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam)
-//{
-//	CClientSocket* pClient = CClientSocket::getInstance();
-//	char* pBuffer = (char*)wParam;
-//	return pClient->Send(pBuffer, (size_t)lParam);
-//}
 
 LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -152,7 +141,7 @@ int CClientController::DownFile(CString strPath) {
 void CClientController::threadEntryForDownFile(void* arg) {
 	CClientController* thiz = (CClientController*)arg;
 	thiz->threadDownloadFile();
-	_endthread();
+	//_endthread();
 }
 
 void CClientController::threadDownloadFile() {
@@ -173,8 +162,7 @@ void CClientController::threadDownloadFile() {
 			break;
 		}
 		long long nCount = 0;
-		while (nCount < nLength)
-		{
+		while (nCount < nLength) {
 			ret = pClient->DealCommand();
 			if (ret < 0) {
 				AfxMessageBox("传输失败!!");
@@ -216,20 +204,37 @@ void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 	while (!m_isClosed) {
 		if (m_watchDlg.isFull() == false) {
 			std::list<CPacket> lstPacks;
-			int ret = SendCommandPacket(6, true, NULL, 0, &lstPacks);
+			int ret = SendCommandPacket(6, false, NULL, 0, &lstPacks);
+			TRACE("开始监控\r\n");
 			if (ret == 6) {
-
 				if (CCJAYTool::Byte2Image(m_watchDlg.GetImage(), lstPacks.front().strData) == 0) {
 					m_watchDlg.SetImageStatus(true);
-					TRACE("成功设置图片 %08X\r\n",(HBITMAP)m_watchDlg.GetImage());
-					TRACE("和校验%: %08X\r\n", lstPacks.front().sSum);
+					TRACE("成功设置图片 %08X\r\n", (HBITMAP)m_watchDlg.GetImage());
+					//TRACE("和校验%: %04X\r\n", lstPacks.front().sSum);
 				}
-				else
-				{
+				else {
 					TRACE("获取图片失败! ret = %d\r\n", ret);
 				}
+			}
+			else {
+				TRACE("获取图片失败! ret = %d\r\n", ret);
 			}
 		}
 		Sleep(1);
 	}
+	TRACE("Client: thread end %d\r\n",m_isClosed);
 }
+
+//LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)
+//{
+//	CClientSocket* pClient = CClientSocket::getInstance();
+//	CPacket* pPacket = (CPacket*)wParam;
+//	return pClient->Send(*pPacket);
+//}
+
+//LRESULT CClientController::OnSendData(UINT nMsg, WPARAM wParam, LPARAM lParam)
+//{
+//	CClientSocket* pClient = CClientSocket::getInstance();
+//	char* pBuffer = (char*)wParam;
+//	return pClient->Send(pBuffer, (size_t)lParam);
+//}

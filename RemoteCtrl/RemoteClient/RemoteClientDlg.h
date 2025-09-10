@@ -41,6 +41,7 @@ public:
 	afx_msg void OnBnClickedBtnTest();
 	DWORD m_server_address;
 	CString m_nPort;
+	//获取盘符信息
 	afx_msg void OnBnClickedBtnFileinfo();
 	CTreeCtrl m_Tree;
 	afx_msg void OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult);

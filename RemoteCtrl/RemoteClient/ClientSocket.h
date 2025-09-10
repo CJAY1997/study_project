@@ -5,10 +5,10 @@
 #include <vector>
 #include <map>
 #include <list>
+#include <mutex>
+#include "CJAYTool.h"
 //#define BUFFER_SIZE 2048000
-constexpr int BUFFER_SIZE = 2048000;
-
-std::string GetErrInfo(int wsaErrCode);
+constexpr auto BUFFER_SIZE = 4096000;
 
 typedef struct MouseEvent {
 	MouseEvent() {
@@ -41,7 +41,7 @@ typedef struct file_info {
 
 class CPacket {
 public:
-	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent() {}
+	CPacket() : sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {}
 	CPacket(WORD nCmd, const BYTE* pData, size_t nSize, HANDLE hEvent) {//打包
 		sHead = 0xFEFF;
 		nLength = nSize + 4; // 字符串长度size+4(cmd+size)
@@ -69,7 +69,7 @@ public:
 		hEvent = other.hEvent;
 	}
 	//解包
-	CPacket(const BYTE* pData, size_t& nSize) :hEvent(INVALID_HANDLE_VALUE) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
+	CPacket(const BYTE* pData, size_t& nSize) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
 		size_t i = 0;
 		for (; i < nSize; i++) {
 			if (*(WORD*)(pData + i) == 0xFEFF) {
@@ -128,12 +128,11 @@ public:
 	}
 	~CPacket() {}
 public:
-	WORD sHead;//固定位0xFEFF   2
+	WORD sHead;//固定位0xFEFF   2字节
 	DWORD nLength;//包长度(从控制命令开始,到和校验结束)字符串长度size+4(cmd+size)
-	WORD sCmd;//控制命令  2 最大2^16-1=65535
+	WORD sCmd;//控制命令  2字节 最大2^16-1=65535
 	std::string strData;//包数据
-	WORD sSum;//和校验  2
-	//std::string strOut;//整个包的数据
+	WORD sSum;//和校验  2字节
 	HANDLE hEvent;
 };
 #pragma pack(pop)
@@ -148,28 +147,7 @@ public:
 		}
 		return m_instance;
 	}
-	bool InitSocket() {
-		if (m_sock != INVALID_SOCKET) CloseSocket();
-		m_sock = socket(PF_INET, SOCK_STREAM, 0);
-		if (m_sock == -1)return false;
-		sockaddr_in serv_adr;
-		memset(&serv_adr, 0, sizeof(serv_adr));
-		serv_adr.sin_family = AF_INET;
-		TRACE("addr %08X nIP %08X\r\n", inet_addr("127.0.0.1"), m_nIP);
-		serv_adr.sin_addr.s_addr = htonl(m_nIP);
-		serv_adr.sin_port = htons(m_nPort);
-		if (serv_adr.sin_addr.s_addr == INADDR_NONE) {
-			AfxMessageBox("指定的IP地址,不存在!");
-			return false;
-		}
-		int ret = connect(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr));
-		if (ret == -1) {
-			AfxMessageBox("连接失败");
-			TRACE("连接失败:%d %s\r\n", WSAGetLastError(), GetErrInfo(WSAGetLastError()).c_str());
-			return false;
-		}
-		return true;
-	}
+	bool InitSocket();
 
 	int DealCommand() {//接收服务端发来的数据，并且将数据放入缓冲区m_packet
 		if (m_sock == -1)return -1;
@@ -185,9 +163,9 @@ public:
 			}
 			TRACE("client recv len = %d(0x%08X) index = %d(0x%08X)\r\n", len, len, index, index);
 			index += len;// 更新总未处理数据长度
-			len = index;
+			len = index;//CPacket长度=(上次收包长度+这次长度)
 			TRACE("client recv len = %d(0x%08X) index = %d(0x%08X)\r\n", len, len, index, index);
-			m_packet = CPacket((BYTE*)buffer, len);//解包成功返回len>0
+			m_packet = CPacket((BYTE*)buffer, len);//解包成功返回len > 0
 			TRACE("Client recv Command %d\r\n", m_packet.sCmd);
 			if (len > 0) {
 				memmove(buffer, buffer + len, index - len);
@@ -225,18 +203,21 @@ public:
 	}
 
 	void UpdateAddress(int nIP, int nPort) {
-		if ((m_nIP != nIP) || (m_nPort = nPort)) {
+		if ((m_nIP != nIP) || (m_nPort != nPort)) {
 			m_nIP = nIP;
 			m_nPort = nPort;
 		}
 	}
 private:
+	HANDLE m_hThread;
 	bool m_bAutoClose;
+	std::mutex m_lock;
 	static CClientSocket* m_instance;
-	std::list<CPacket> m_lstSend;//发送列表
-	std::map<HANDLE, std::list<CPacket>> m_mapAck;//不用vector:list不会因为Cpaket数量变多消耗时间变大,list时间差不多
+	std::list<CPacket> m_lstSend;//发送数据的列表
+	std::map<HANDLE, std::list<CPacket>&> m_mapAck;//服务器应答发过来的多个包,放入list里
+	//不用vector因为list不会因为Cpaket数量变多消耗时间变大,list时间差不多
 	//std::vector在末尾插入和删除操作非常快（摊销 O(1)），但在中间或开头插入和删除会导致大量元素搬移，性能较差（O(n)）。
-	//std::list在任何位置插入和删除操作都是 O(1)，只需调整指针，但需要先找到插入或删除位置（O(n)）。
+	//std::list双向链表 (Doubly Linked List)在任何位置插入和删除操作都是 O(1)，只需调整指针，但需要先找到插入或删除位置（O(n)）。
 	//如果需要快速随机访问：选择 std::vector 或数组。如果需要频繁插入和删除：选择 std::list，但注意其随机访问性能较差。O(n)
 	std::map<HANDLE, bool> m_mapAutoClosed;
 	int m_nIP;//地址
@@ -246,20 +227,13 @@ private:
 	CPacket m_packet;
 	static void threadEntry(void* arg);
 	void threadFunc();
+	bool Send(const CPacket& pack);
 	bool Send(const char* pData, size_t nSize) {
 		if (m_sock == -1) return false;
 		return send(m_sock, pData, nSize, 0) > 0;
 	}
-
-	bool Send(const CPacket& pack) {
-		TRACE("m_sock = %d\r\n", m_sock);
-		if (m_sock == -1) return false;
-		std::string strOut;
-		pack.Data(strOut);//strOut是传出参数
-		return send(m_sock, strOut.c_str(), strOut.size(), 0) > 0;
-	}
 	//构造函数
-	CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET),m_bAutoClose(true) {
+	CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET), m_bAutoClose(true),m_hThread(INVALID_HANDLE_VALUE) {
 		if (InitSockEnv() == FALSE) {
 			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"), MB_OK | MB_ICONERROR);
 			exit(0);

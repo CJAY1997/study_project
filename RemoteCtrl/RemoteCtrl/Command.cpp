@@ -32,7 +32,8 @@ int CCommand::ExcuteCommand(int nCmd, std::list<CPacket>& lstPacket, CPacket& in
 	if (it == m_mapFunction.end()) {
 		return -1;
 	}
-	TRACE("开始回调\r\n");
+	TRACE("服务器执行命令: nCmd=%d, 函数指针=0x%p\r\n", nCmd, it->second);
+	//成员指针解引用运算符
 	return (this->*(it->second))(lstPacket, inPacket);
 	// 获取迭代器指向的键值对
 	//auto pair = *it;

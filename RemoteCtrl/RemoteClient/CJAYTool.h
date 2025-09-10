@@ -20,7 +20,7 @@ public:
 		OutputDebugStringA("Control Dump End!\r\n");
 	}
 
-	//将传入的二进制数据（strBuffer）解析为图像，并加载到 CImage对象中
+	//将传入的二进制数据（strBuffer）解析为图像，并加载到 CImage对象中,失败返回-1,成功时返回 S_OK（HRESULT类型，其值为 ​0
 	static int Byte2Image(CImage& image, const std::string& strBuffer) {
 		BYTE* pData = (BYTE*)strBuffer.c_str();
 		HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);//申请全局内存
@@ -32,14 +32,28 @@ public:
 		IStream* pStream = nullptr;
 		HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
 		if (hRet == S_OK) {
-			ULONG length{ 0 };
+			ULONG length = 0;
 			pStream->Write(pData, strBuffer.size(), &length);
 			LARGE_INTEGER bg = { 0 };
 			pStream->Seek(bg, STREAM_SEEK_SET, NULL);//跳转到流的开头
 			if ((HBITMAP)image != NULL) image.Destroy();
 			image.Load(pStream);
 		}
-		return hRet;//成功时返回 S_OK（HRESULT类型）
+		return hRet;
+	}
+
+	static std::string GetErrInfo(int wsaErrCode) {
+		std::string ret;
+		LPVOID lpMsgBuf = NULL;//指向一个缓冲区，用于存储系统生成的错误消息。
+		FormatMessage(
+			FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
+			NULL,
+			wsaErrCode,
+			MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+			(LPTSTR)&lpMsgBuf, 0, NULL);
+		ret = (char*)lpMsgBuf;
+		LocalFree(lpMsgBuf);
+		return ret;
 	}
 };
 

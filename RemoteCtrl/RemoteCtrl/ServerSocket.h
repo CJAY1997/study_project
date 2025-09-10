@@ -9,28 +9,28 @@ typedef void (*SOCK_CALLBACK)(void*, int, std::list<CPacket>&, CPacket&);
 class CServerSocket {
 public:
 	static CServerSocket* getInstance() {
-		if (m_instance == NULL)
-		{
+		if (m_instance == NULL) {
 			m_instance = new CServerSocket();
 		}
 		return m_instance;
 	}
-	
+
 	int Run(SOCK_CALLBACK callback, void* arg, short port = 9527) {
 		//1 进度的可控性 2 对接的方便性 3 可行性评估,提早暴露风险
-			// TODO: socket \ bind \ listen \ accept \ read \ write \ close
+			// TODO: socket \ bind \ listen \ accept \ read / write \ close
 			// 套接字初始化
-		bool ret=InitSocket(port);
+		bool ret = InitSocket(port);
 		if (ret == false)return -1;
 		std::list<CPacket> lstPackets;
 		m_callback = callback;
 		m_arg = arg;
 		int count = 0;
 		while (true) {
-			if (AcceptClient()==false) {
+			if (AcceptClient() == false) {
 				if (count >= 3) return -2;
 				count++;
 			}
+			TRACE("服务器执行命令");
 			int ret = DealCommand();
 			if (ret > 0) {
 				m_callback(m_arg, ret, lstPackets, m_packet);//调用函数指针
@@ -65,7 +65,7 @@ protected:
 		TRACE("enter AcceptClient\r\n");
 		sockaddr_in client_adr{};
 		int cli_sz = sizeof(client_adr);
-		m_client = accept(m_sock, (sockaddr*)&client_adr, &cli_sz);
+		m_client = accept(m_sock, (sockaddr*)&client_adr, &cli_sz);//阻塞在这等待连接
 		TRACE("m_client = %d\r\n", m_client);
 		if (m_client == -1) return false;
 		return true;
@@ -82,7 +82,7 @@ protected:
 		size_t index = 0; //累计的未处理数据长度,解析失败累计数据
 		while (true) {
 			size_t len = recv(m_client, buffer + index, BUFFER_SIZE - index, 0);
-			if ((len <= 0)&&(index==0)) {// len==0 连接断开但不退出,继续处理buffer中未处理的数据
+			if ((len <= 0) && (index == 0)) {// len==0 连接断开但不退出,继续处理buffer中未处理的数据
 				delete[] buffer;
 				return -1;
 			}
@@ -110,7 +110,7 @@ protected:
 		if (m_client == -1) return false;
 		//Dump((BYTE*)pack.Data(), pack.Size());
 		int ret = send(m_client, pack.Data(), pack.Size(), 0);
-		return ret> 0;
+		return ret > 0;
 	}
 
 	void CloseClient() {
@@ -157,7 +157,7 @@ private:
 			delete tmp;
 		}
 	}
-	
+
 	class CHelper {
 	public:
 		CHelper() {

@@ -114,8 +114,9 @@ BOOL CRemoteClientDlg::OnInitDialog()
 
 	// TODO: 在此添加额外的初始化代码
 	UpdateData();//控件的数据 → 拷贝到 类成员变量
-	m_server_address = 0x7F000001;//127.0.0.1
+	//m_server_address = 0x7F000001;//127.0.0.1
 	//m_server_address = 0xC0A8021E;//192.168.2.30
+	m_server_address = 0xC0A8026A; // 192.168.2.106
 	m_nPort = _T("9527");
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
@@ -174,8 +175,7 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 	return static_cast<HCURSOR>(m_hIcon);
 }
 
-void CRemoteClientDlg::OnBnClickedBtnTest()
-{
+void CRemoteClientDlg::OnBnClickedBtnTest() {
 	CClientController::getInstance()->SendCommandPacket(1981);
 }
 
@@ -190,15 +190,27 @@ CString CRemoteClientDlg::GetPath(HTREEITEM hTree) {
 	return strRet;
 }
 
-void CRemoteClientDlg::OnBnClickedBtnFileinfo()
-{
-	int ret = CClientController::getInstance()->SendCommandPacket(1);
-	if (ret == -1) {
+void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
+	HTREEITEM hSub = NULL;
+	do {
+		hSub = m_Tree.GetChildItem(hTree);//返回该树项的第一个子项的句柄
+		if (hSub != NULL) {//如果子节点不为空则删除
+			m_Tree.DeleteItem(hSub);
+		}
+	} while (hSub != NULL);
+	TRACE("删除了文件树\r\n");
+}
+
+void CRemoteClientDlg::OnBnClickedBtnFileinfo() {//获取盘符信息
+	TRACE("获取盘符信息\r\n");
+	std::list<CPacket> lstPackets;
+	int ret = CClientController::getInstance()->SendCommandPacket(1, true, NULL, 0, &lstPackets);
+	if (ret == -1 || (lstPackets.size() <= 0)) {
 		AfxMessageBox(_T("命令处理失败!!!"));
 		return;
 	}
-	CClientSocket* pClient = CClientSocket::getInstance();
-	std::string drivers = pClient->GetPacket().strData;
+	CPacket& head = lstPackets.front();
+	std::string drivers = head.strData;
 	std::string dr{};
 	m_Tree.DeleteAllItems();
 	for (size_t i{}; i < drivers.size(); i++) {
@@ -213,18 +225,8 @@ void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 	}
 }
 
-void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
-	HTREEITEM hSub = NULL;
-	do {
-		hSub = m_Tree.GetChildItem(hTree);//返回该树项的第一个子项的句柄
-		if (hSub != NULL) {//如果子节点不为空则删除
-			m_Tree.DeleteItem(hSub);
-		}
-	} while (hSub != NULL);
-}
-
-void CRemoteClientDlg::LoadFileFinfo() {
-	TRACE("加载文件信息\r\n");
+void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目录文件信息
+	TRACE("加载/刷新目录文件信息\r\n");
 	CPoint ptMouse;//声明一个 CPoint 对象 ptMouse，用于存储鼠标的坐标
 	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
 	m_Tree.ScreenToClient(&ptMouse);//将 ptMouse 中的屏幕坐标转换为树控件的坐标
@@ -236,34 +238,30 @@ void CRemoteClientDlg::LoadFileFinfo() {
 	DeleteTreeChildrenItem(hTreeSelected);//每次点击都要删除所有子节点
 	m_List.DeleteAllItems();
 	CString strPath = GetPath(hTreeSelected);
-
-	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
-	PFILEINFO pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
-	int Count = 0;
-	while (pInfo->HasNext) {
-		TRACE("文件名:[%s] isdir:%d\r\n", pInfo->szFileName, pInfo->IsDirectory);
-		if (pInfo->IsDirectory) {
-			if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
-				int cmd = CClientController::getInstance()->DealCommand();
-				TRACE("ack: %d\r\n", cmd);
-				if (cmd < 0) break;
-				pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
-				continue;
+	std::list<CPacket> lstPackets;
+	int filecounts{};
+	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(), &lstPackets);
+	int Count = lstPackets.size();
+	if (lstPackets.size() > 0) {
+		auto it = lstPackets.begin();
+		for (; it != lstPackets.end(); it++) {
+			PFILEINFO pInfo = (PFILEINFO)(*it).strData.c_str();
+			if (pInfo->HasNext == FALSE) continue;
+			if (pInfo->IsDirectory) {
+				if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
+					continue;
+				}
+				HTREEITEM hTemp = m_Tree.InsertItem(pInfo->szFileName, hTreeSelected, TVI_LAST);
+				m_Tree.InsertItem("", hTemp, TVI_LAST);
+				filecounts++;
 			}
-			HTREEITEM hTemp = m_Tree.InsertItem(pInfo->szFileName, hTreeSelected, TVI_LAST);
-			m_Tree.InsertItem("", hTemp, TVI_LAST);
+			else {
+				m_List.InsertItem(0, pInfo->szFileName);
+				filecounts++;
+			}
 		}
-		else {
-			m_List.InsertItem(0, pInfo->szFileName);
-		}
-		Count++;
-		int cmd = CClientController::getInstance()->DealCommand();
-		TRACE("ack: %d\r\n", cmd);
-		if (cmd < 0) break;
-		pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 	}
-	//CClientController::getInstance()->CloseSocket();
-	TRACE("Client: 目录%s文件数为 = [%d]\r\n", strPath, Count);
+	TRACE("Client: 目录%s 收到包[%d]个 实际文件/文件夹数为 = [%d]\r\n", strPath, Count, filecounts);
 }
 
 void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
@@ -323,7 +321,7 @@ void CRemoteClientDlg::OnDeleteFile() {
 	if (ret < 0) {
 		AfxMessageBox("删除文件命令执行失败!!");
 	}
-	LoadFileCurrent();//TODO:文件夹中文件显示有BUG,会缺漏文件
+	LoadFileCurrent();
 }
 
 void CRemoteClientDlg::OnRunFile() {

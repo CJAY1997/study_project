@@ -31,7 +31,7 @@ int main()
 		else {
 			CCommand cmd;
 			CServerSocket* pserver = CServerSocket::getInstance();
-			int ret = pserver->Run(&CCommand::RunCommand, &cmd);//第一个参数类型不对吧,为什么要是静态的
+			int ret = pserver->Run(&CCommand::RunCommand, &cmd);//?第一个参数类型不对吧,为什么要是静态的
 			switch (ret) {
 			case -1://网络初始化异常
 				break;

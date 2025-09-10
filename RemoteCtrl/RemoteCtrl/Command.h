@@ -145,6 +145,7 @@ protected:
 			Count++;
 		} while (!_findnext(hfind, &fdata));
 		TRACE("Server: 目录%s文件数为 = [%d]\r\n", strPath, Count);
+		//最后一个包为空
 		FILEINFO finfo;
 		finfo.HasNext = FALSE;
 		lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(FILEINFO)));
