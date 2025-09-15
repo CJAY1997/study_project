@@ -177,7 +177,7 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 }
 
 void CRemoteClientDlg::OnBnClickedBtnTest() {
-	CClientController::getInstance()->SendCommandPacket(1981);
+	CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 1981);
 }
 
 CString CRemoteClientDlg::GetPath(HTREEITEM hTree) {
@@ -205,7 +205,7 @@ void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
 void CRemoteClientDlg::OnBnClickedBtnFileinfo() {//获取盘符信息
 	TRACE("获取盘符信息\r\n");
 	std::list<CPacket> lstPackets;
-	int ret = CClientController::getInstance()->SendCommandPacket(1, true, NULL, 0, &lstPackets);
+	int ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 1, true, NULL, 0);
 	if (ret == -1 || (lstPackets.size() <= 0)) {
 		AfxMessageBox(_T("命令处理失败!!!"));
 		return;
@@ -241,7 +241,7 @@ void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目
 	CString strPath = GetPath(hTreeSelected);
 	std::list<CPacket> lstPackets;
 	int filecounts{};
-	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(), &lstPackets);
+	int nCmd = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	int Count = lstPackets.size();
 	if (lstPackets.size() > 0) {
 		TRACE("lstPackets.size = %d\r\n",lstPackets.size());
@@ -271,7 +271,7 @@ void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
 	HTREEITEM hTree = m_Tree.GetSelectedItem();
 	CString strPath = GetPath(hTree);
 	m_List.DeleteAllItems();
-	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	int nCmd = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	PFILEINFO pInfo = (PFILEINFO)CClientSocket::getInstance()->GetPacket().strData.c_str();
 	while (pInfo->HasNext) {
 		TRACE("[%s] isdir %d\r\n", pInfo->szFileName, pInfo->IsDirectory);
@@ -319,7 +319,7 @@ void CRemoteClientDlg::OnDeleteFile() {
 	int nSelected = m_List.GetSelectionMark();
 	CString strFile = m_List.GetItemText(nSelected, 0);
 	strFile = strPath + strFile;
-	int ret = CClientController::getInstance()->SendCommandPacket(9, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	int ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 9, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
 	if (ret < 0) {
 		AfxMessageBox("删除文件命令执行失败!!");
 	}
@@ -332,7 +332,7 @@ void CRemoteClientDlg::OnRunFile() {
 	int nSelected = m_List.GetSelectionMark();
 	CString strFile = m_List.GetItemText(nSelected, 0);
 	strFile = strPath + strFile;
-	int ret = CClientController::getInstance()->SendCommandPacket(3, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
+	int ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 3, true, (BYTE*)(LPCSTR)strFile, strFile.GetLength());
 	if (ret < 0) {
 		AfxMessageBox("打开文件命令执行失败!!");
 	}

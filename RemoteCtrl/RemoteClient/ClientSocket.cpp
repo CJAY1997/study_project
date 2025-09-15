@@ -30,6 +30,17 @@ bool CClientSocket::InitSocket() {
 	return true;
 }
 
+bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed) {
+	if (m_hThread == INVALID_HANDLE_VALUE) {
+		m_hThread = (HANDLE)_beginthreadex(NULL,0,&CClientSocket::threadEntry,this,0,&m_nThreadID);
+	}
+	UINT nMode = isAutoClosed ? CSM_AUTOCLOSE : 0;
+	std::string strOut;
+	pack.Data(strOut);
+	return PostThreadMessage(m_nThreadID, WM_SEND_PACK, (LPARAM)new PACKET_DATA((BYTE*)strOut.c_str(), strOut.size(), nMode), (LPARAM)hwnd);
+}
+
+/*
 bool CClientSocket::SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks, bool isAutoClosed) {
 	if (m_sock == INVALID_SOCKET && m_hThread == INVALID_HANDLE_VALUE) {//如果套接字已经关闭
 		m_hThread = (HANDLE)_beginthread(&CClientSocket::threadEntry, 0, this);//开一个线程发包,里面会初始化网络
@@ -52,14 +63,16 @@ bool CClientSocket::SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks
 	}
 	return false; //没有应答结果,返回错误
 }
+*/
 
-void CClientSocket::threadEntry(void* arg) {
+unsigned CClientSocket::threadEntry(void* arg) {
 	TRACE("Client发包线程开启\r\n");
 	CClientSocket* thiz = (CClientSocket*)arg;
-	thiz->threadFunc();
-	//_endthread();//不加更好,可能会双重释放
+	thiz->threadFunc2();
+	_endthreadex(0);//__beginthread不加更好,可能会双重释放,__beginthreadex需要加
+	return 0;
 }
-
+/*
 void CClientSocket::threadFunc() { 
 	std::string strBuffer;
 	strBuffer.resize(BUFFER_SIZE);
@@ -132,6 +145,7 @@ void CClientSocket::threadFunc() {
 	TRACE("客户端Socket关闭\r\n");
 	TRACE("Client发包线程结束\r\n");
 }
+*/
 
 void CClientSocket::threadFunc2() {
 	MSG msg;
@@ -141,6 +155,39 @@ void CClientSocket::threadFunc2() {
 		if (m_mapFunc.find(msg.message)!=m_mapFunc.end()) {
 			(this->*m_mapFunc[msg.message])(msg.message,msg.wParam,msg.lParam);
 		}
+	}
+}
+
+CClientSocket::CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET), m_bAutoClose(true), m_hThread(INVALID_HANDLE_VALUE) {
+	if (InitSockEnv() == FALSE) {
+		MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"), MB_OK | MB_ICONERROR);
+		exit(0);
+	}
+	m_buffer.resize(BUFFER_SIZE);
+	memset(m_buffer.data(), 0, BUFFER_SIZE);
+	struct {
+		UINT message;
+		MSGFUNC func;
+	}funcs[] = {
+		{WM_SEND_PACK, &CClientSocket::SendPack},
+		{0, NULL}
+	};
+	for (int i = 0; funcs[i].message != 0; i++) {
+		if (m_mapFunc.insert(std::make_pair(funcs[i].message, funcs[i].func)).second == false) {
+			TRACE("插入失败, 消息值: %d 函数值:%08X 序号:%d\r\n", funcs[i].message, funcs[i], funcs[i].func, i);
+		};
+	}
+}
+
+CClientSocket::CClientSocket(const CClientSocket& other) {
+	m_hThread = INVALID_HANDLE_VALUE;
+	m_bAutoClose = other.m_bAutoClose;
+	m_sock = other.m_sock;
+	m_nIP = other.m_nIP;
+	m_nPort = other.m_nPort;
+	std::map<UINT, CClientSocket::MSGFUNC>::const_iterator it = other.m_mapFunc.begin();
+	for (;it!=other.m_mapFunc.end();it++) {
+		m_mapFunc.insert(std::pair<UINT,MSGFUNC>(it->first,it->second));
 	}
 }
 
@@ -154,18 +201,45 @@ bool CClientSocket::Send(const CPacket& pack) {
 
 void CClientSocket::SendPack(UINT nMsg, WPARAM wParam, LPARAM lParam) {
 	//TODO:定义一个消息的数据结构(数据和数据长度,模式(短连接还是长连接)) 回调消息的数据结构(HWND MESSAGE)
+	PACKET_DATA data = *(PACKET_DATA*)wParam;
+	delete (PACKET_DATA*)wParam;
+	HWND hWnd = (HWND)lParam;
 	if (InitSocket() == true) {
-		int ret = send(m_sock, (char*)wParam, (int)lParam, 0);
-		if (ret>0) {
-
+		int ret = send(m_sock, (char*)data.strData.c_str(), (int)data.strData.size(), 0);
+		if (ret > 0) {
+			size_t index = 0;
+			std::string strBuffer;//这里为什么不直接定义char*类型的缓冲区
+			strBuffer.resize(BUFFER_SIZE);
+			char* pBuffer = (char*)strBuffer.c_str();
+			while (m_sock!=INVALID_SOCKET) {
+				int length = recv(m_sock, pBuffer+index, BUFFER_SIZE-index, 0);
+				if (length > 0 || index > 0) {
+					index += (size_t)length;
+					size_t nLen = index;
+					CPacket pack((BYTE*)pBuffer, nLen);
+					if (nLen > 0) {
+						::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), 0);
+						if (data.nMode& CSM_AUTOCLOSE) {
+							CloseSocket();
+							return;
+						}
+					}
+					index -= nLen;
+					memmove(pBuffer, pBuffer + index, nLen);
+				}
+				else {//对方关闭了套接字,或者网络设备异常
+					CClientSocket();
+					::SendMessage(hWnd, WM_SEND_PACK_ACK, NULL, 1);
+				}
+			}
 		}
 		else {
 			CloseSocket();
 			//网络终止处理
+			::SendMessage(hWnd, WM_SEND_PACK_ACK, NULL, -1);
 		}
 	}
 	else {
-
+		::SendMessage(hWnd, WM_SEND_PACK_ACK, NULL, -2);
 	}
-	
 }

@@ -46,8 +46,14 @@ public:
 	// 8 解锁
 	// 9 删除文件
 	// 1981 测试连接
-	//返回值,是命令号,如果小于0则是错误
-	int SendCommandPacket(int nCmd, bool bAutoClose = true, BYTE* pData = nullptr, size_t nLength = 0, std::list<CPacket>* plstPacks = nullptr);
+	//返回值,是状态,true表示成功,false表示失败
+	bool SendCommandPacket(
+		HWND hWnd,
+		int nCmd, 
+		bool bAutoClose = true, //数据包收到后需要应答的窗口
+		BYTE* pData = nullptr, 
+		size_t nLength = 0
+	);
 
 	int GetImage(CImage& image) {
 		CClientSocket* pClient = CClientSocket::getInstance();

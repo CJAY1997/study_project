@@ -8,6 +8,7 @@
 #include <mutex>
 #include "CJAYTool.h"
 #define WM_SEND_PACK (WM_USER+1) //发送包数据
+#define WM_SEND_PACK_ACK (WM_USER+2) //发送包数据应答
 //#define BUFFER_SIZE 2048000
 constexpr auto BUFFER_SIZE = 4096000;
 
@@ -34,16 +35,41 @@ typedef struct file_info {
 	BOOL IsDirectory;//是否为目录 0 否 1 是
 	BOOL HasNext;//是否还有后续 0 没有 1有
 	char szFileName[256];//文件名
-
 }FILEINFO, * PFILEINFO;
+
+enum {
+	CSM_AUTOCLOSE = 1, // CSM = Client Socket Mode 自动关闭模式
+};
+
+typedef struct PacketData{
+	std::string strData;
+	UINT nMode;
+	PacketData(BYTE* pData, size_t nLen, UINT mode) {
+		strData.resize(nLen);
+		memcpy((char*)strData.c_str(), pData, nLen);
+		((char*)strData.c_str())[nLen] = '\0';
+		nMode = mode;
+	}
+	PacketData(const PacketData& other) {
+		strData = other.strData;
+		nMode = other.nMode;
+	}
+	PacketData& operator=(const PacketData& other) {
+		if (this != &other) {
+			strData = other.strData;
+			nMode = other.nMode;
+		}
+		return *this;
+	}
+}PACKET_DATA;
 
 #pragma pack(push) // 保存对齐状态
 #pragma pack(1) //强制1字节对齐（无填充)//类似于字符串,方便解析
 
 class CPacket {
 public:
-	CPacket() : sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {}
-	CPacket(WORD nCmd, const BYTE* pData, size_t nSize, HANDLE hEvent) {//打包
+	CPacket() : sHead(0), nLength(0), sCmd(0), sSum(0) {}
+	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {//打包
 		sHead = 0xFEFF;
 		nLength = nSize + 4; // 字符串长度size+4(cmd+size)
 		sCmd = nCmd;
@@ -58,7 +84,6 @@ public:
 		for (size_t j = 0; j < strData.size(); j++) {
 			sSum += BYTE(strData[j]) & 0xFF;
 		}
-		this->hEvent = hEvent;
 	}
 	//拷贝构造函数
 	CPacket(const CPacket& other) {
@@ -67,7 +92,6 @@ public:
 		sCmd = other.sCmd;
 		strData = other.strData;
 		sSum = other.sSum;
-		hEvent = other.hEvent;
 	}
 	//解包
 	CPacket(const BYTE* pData, size_t& nSize) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
@@ -112,7 +136,6 @@ public:
 			sCmd = other.sCmd;
 			strData = other.strData;
 			sSum = other.sSum;
-			hEvent = other.hEvent;
 		}
 		return *this;
 	}
@@ -134,7 +157,6 @@ public:
 	WORD sCmd;//控制命令  2字节 最大2^16-1=65535
 	std::string strData;//包数据
 	WORD sSum;//和校验  2字节
-	HANDLE hEvent;
 };
 #pragma pack(pop)
 
@@ -176,8 +198,8 @@ public:
 		}
 		return -1;
 	}
-
-	bool SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks, bool isAutoClosed = true);
+	bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed = true);
+	/*bool SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks, bool isAutoClosed = true);*/
 
 	bool GetFilePath(std::string& strPath) {
 		//if ((m_packet.sCmd == 2) || (m_packet.sCmd == 3) || (m_packet.sCmd == 4))
@@ -213,6 +235,7 @@ private:
 	typedef void (CClientSocket::* MSGFUNC)(UINT nMsg, WPARAM wParam, LPARAM lParam);
 	std::map<UINT, MSGFUNC> m_mapFunc;
 	HANDLE m_hThread;
+	UINT m_nThreadID;
 	bool m_bAutoClose;
 	std::mutex m_lock;
 	static CClientSocket* m_instance;
@@ -228,7 +251,7 @@ private:
 	std::vector<char> m_buffer;
 	SOCKET m_sock;
 	CPacket m_packet;
-	static void threadEntry(void* arg);
+	static unsigned __stdcall threadEntry(void* arg);
 	void threadFunc();
 	void threadFunc2();
 	bool Send(const CPacket& pack);
@@ -237,34 +260,9 @@ private:
 		return send(m_sock, pData, nSize, 0) > 0;
 	}
 	//构造函数
-	CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET), m_bAutoClose(true),m_hThread(INVALID_HANDLE_VALUE) {
-		if (InitSockEnv() == FALSE) {
-			MessageBox(NULL, _T("无法初始化套接字环境,请检查网络设置"), _T("初始化错误!"), MB_OK | MB_ICONERROR);
-			exit(0);
-		}
-		m_buffer.resize(BUFFER_SIZE);
-		memset(m_buffer.data(), 0, BUFFER_SIZE);
-	}
+	CClientSocket();
 	//拷贝构造函数
-	CClientSocket(const CClientSocket& other) {
-		m_hThread = INVALID_HANDLE_VALUE;
-		m_bAutoClose = other.m_bAutoClose;
-		m_sock = other.m_sock;
-		m_nIP = other.m_nIP;
-		m_nPort = other.m_nPort;
-		struct {
-			UINT message;
-			MSGFUNC func;
-		}funcs[] = {
-			{WM_SEND_PACK, &CClientSocket::SendPack},
-			{0, NULL}
-		};
-		for (int i = 0; funcs[i].message != 0; i++) {
-			if (m_mapFunc.insert(std::make_pair(funcs[i].message, funcs[i].func)).second == false) {
-				TRACE("插入失败, 消息值: %d 函数值:%08X 序号:%d\r\n", funcs[i].message,funcs[i], funcs[i].func, i);
-			};
-		}
-	}
+	CClientSocket(const CClientSocket& other);
 	CClientSocket& operator=(const CClientSocket& other) {}//赋值运算符
 	~CClientSocket() {
 		WSACleanup();
