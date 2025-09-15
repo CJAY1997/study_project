@@ -60,7 +60,7 @@ void CClientSocket::threadEntry(void* arg) {
 	//_endthread();//不加更好,可能会双重释放
 }
 
-void CClientSocket::threadFunc() {
+void CClientSocket::threadFunc() { 
 	std::string strBuffer;
 	strBuffer.resize(BUFFER_SIZE);
 	char* pBuffer = (char*)strBuffer.c_str();
@@ -77,7 +77,6 @@ void CClientSocket::threadFunc() {
 				TRACE("发送失败!!!\r\n");
 				continue;
 			}
-
 			std::map<HANDLE, std::list<CPacket>&>::iterator it = m_mapAck.find(head.hEvent);
 			//返回一个 std::pair<iterator, bool>：iterator：指向插入元素的位置。bool：如果插入成功(map中不存在)返回 true，如果键已存在则返回false。
 			//if (it != m_mapAck.end()) {//1.如果找到了指定的键，则返回指向该键值对的迭代器2.如果没有找到指定的键，则返回 map.end()（即指向容器末尾的迭代器）
@@ -108,8 +107,13 @@ void CClientSocket::threadFunc() {
 					else if (length <= 0 || index <= 0) {
 						CloseSocket();//等到服务器关闭命令之后,再通知事情完成
 						SetEvent(head.hEvent);
-						TRACE("SetEvent %d %d\r\n", head.sCmd, it0->second);
-						m_mapAutoClosed.erase(it0);
+						if (it0 != m_mapAutoClosed.end()) {
+							TRACE("SetEvent %d %d\r\n", head.sCmd, it0->second);
+							
+						}
+						else {
+							TRACE("异常情况,没有对应的pair\r\n");
+						}
 						break;
 					}
 				} while (it0->second == false || index > 0);// 非自动关闭则继续
@@ -117,6 +121,7 @@ void CClientSocket::threadFunc() {
 			//if (!m_lstSend.empty()) {
 				m_lock.lock();
 				m_lstSend.pop_front();//发送完毕pop CPacket
+				m_mapAutoClosed.erase(head.hEvent);
 				m_lock.unlock();
 				if (InitSocket() == false)InitSocket();
 			//}
@@ -128,10 +133,39 @@ void CClientSocket::threadFunc() {
 	TRACE("Client发包线程结束\r\n");
 }
 
+void CClientSocket::threadFunc2() {
+	MSG msg;
+	while (::GetMessage(&msg, NULL, 0, 0)) {
+		TranslateMessage(&msg);
+		DispatchMessage(&msg);
+		if (m_mapFunc.find(msg.message)!=m_mapFunc.end()) {
+			(this->*m_mapFunc[msg.message])(msg.message,msg.wParam,msg.lParam);
+		}
+	}
+}
+
 bool CClientSocket::Send(const CPacket& pack) {
 	TRACE("m_sock = %d\r\n", m_sock);
 	if (m_sock == -1) return false;
 	std::string strOut;
 	pack.Data(strOut);//strOut是传出参数
 	return send(m_sock, strOut.c_str(), strOut.size(), 0) > 0;
+}
+
+void CClientSocket::SendPack(UINT nMsg, WPARAM wParam, LPARAM lParam) {
+	//TODO:定义一个消息的数据结构(数据和数据长度,模式(短连接还是长连接)) 回调消息的数据结构(HWND MESSAGE)
+	if (InitSocket() == true) {
+		int ret = send(m_sock, (char*)wParam, (int)lParam, 0);
+		if (ret>0) {
+
+		}
+		else {
+			CloseSocket();
+			//网络终止处理
+		}
+	}
+	else {
+
+	}
+	
 }

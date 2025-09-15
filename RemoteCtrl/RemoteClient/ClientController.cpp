@@ -102,10 +102,7 @@ int CClientController::SendCommandPacket(int nCmd, bool bAutoClose, BYTE* pData,
 	return -1;
 }
 
-
-
-LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
-{
+LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam) {
 	return m_statusDlg.ShowWindow(SW_SHOW);
 }
 

@@ -1,8 +1,7 @@
 #include "pch.h"
 #include "Command.h"
 
-CCommand::CCommand():threadID(0)
-{
+CCommand::CCommand() : threadID(0) {
 	struct {
 		int nCmd;
 		CMDFUNC func;
@@ -17,7 +16,7 @@ CCommand::CCommand():threadID(0)
 		{8,		&CCommand::UnlockMachine},
 		{9,		&CCommand::DeletelocalFile},
 		{1981,	&CCommand::TestConnect},
-		{-1,NULL}
+		{-1,    NULL}
 	};
 	for (int i = 0; data[i].nCmd != -1; i++) {
 		m_mapFunction.insert(std::pair<int, CMDFUNC>(data[i].nCmd, data[i].func));

@@ -7,6 +7,7 @@
 #include <list>
 #include <mutex>
 #include "CJAYTool.h"
+#define WM_SEND_PACK (WM_USER+1) //发送包数据
 //#define BUFFER_SIZE 2048000
 constexpr auto BUFFER_SIZE = 4096000;
 
@@ -209,6 +210,8 @@ public:
 		}
 	}
 private:
+	typedef void (CClientSocket::* MSGFUNC)(UINT nMsg, WPARAM wParam, LPARAM lParam);
+	std::map<UINT, MSGFUNC> m_mapFunc;
 	HANDLE m_hThread;
 	bool m_bAutoClose;
 	std::mutex m_lock;
@@ -227,6 +230,7 @@ private:
 	CPacket m_packet;
 	static void threadEntry(void* arg);
 	void threadFunc();
+	void threadFunc2();
 	bool Send(const CPacket& pack);
 	bool Send(const char* pData, size_t nSize) {
 		if (m_sock == -1) return false;
@@ -243,10 +247,23 @@ private:
 	}
 	//拷贝构造函数
 	CClientSocket(const CClientSocket& other) {
+		m_hThread = INVALID_HANDLE_VALUE;
 		m_bAutoClose = other.m_bAutoClose;
 		m_sock = other.m_sock;
 		m_nIP = other.m_nIP;
 		m_nPort = other.m_nPort;
+		struct {
+			UINT message;
+			MSGFUNC func;
+		}funcs[] = {
+			{WM_SEND_PACK, &CClientSocket::SendPack},
+			{0, NULL}
+		};
+		for (int i = 0; funcs[i].message != 0; i++) {
+			if (m_mapFunc.insert(std::make_pair(funcs[i].message, funcs[i].func)).second == false) {
+				TRACE("插入失败, 消息值: %d 函数值:%08X 序号:%d\r\n", funcs[i].message,funcs[i], funcs[i].func, i);
+			};
+		}
 	}
 	CClientSocket& operator=(const CClientSocket& other) {}//赋值运算符
 	~CClientSocket() {
@@ -270,6 +287,7 @@ private:
 			TRACE("CClientSocket had been deleted!\r\n");
 		}
 	}
+	void SendPack(UINT nMsg, WPARAM wParam/*缓冲区的值*/, LPARAM lParam/*缓冲区的长度*/);
 	class CHelper {
 	public:
 		CHelper() {

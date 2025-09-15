@@ -116,7 +116,8 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	UpdateData();//控件的数据 → 拷贝到 类成员变量
 	//m_server_address = 0x7F000001;//127.0.0.1
 	//m_server_address = 0xC0A8021E;//192.168.2.30
-	m_server_address = 0xC0A8026A; // 192.168.2.106
+	//m_server_address = 0xC0A8026A; // 192.168.2.106
+	m_server_address = 0xC0A8B80A; // 192.168.2.106
 	m_nPort = _T("9527");
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
@@ -243,6 +244,7 @@ void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目
 	int nCmd = CClientController::getInstance()->SendCommandPacket(2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(), &lstPackets);
 	int Count = lstPackets.size();
 	if (lstPackets.size() > 0) {
+		TRACE("lstPackets.size = %d\r\n",lstPackets.size());
 		auto it = lstPackets.begin();
 		for (; it != lstPackets.end(); it++) {
 			PFILEINFO pInfo = (PFILEINFO)(*it).strData.c_str();

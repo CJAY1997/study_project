@@ -75,9 +75,17 @@ void CWatchDialog::OnTimer(UINT_PTR nIDEvent)//控件消息添加WM_TIMER, OnIni
 	CDialog::OnTimer(nIDEvent);
 }
 
+//屏幕坐标（Screen Coordinates）​​
+//​定义​：相对于整个屏幕左上角的坐标（(0, 0)是屏幕的左上角）。
+//​特点​：
+//全局坐标系，不受窗口位置影响。
+//例如，GetCursorPos(&point)获取的是屏幕坐标。
+//窗口的 GetWindowRect()返回的也是屏幕坐标。
+
 CPoint CWatchDialog::UserPoint2ScreenPoint(CPoint& point, bool isScreen) {
 	CRect clientRect;
-	if (isScreen)ScreenToClient(&point);//全局坐标到客户区域坐标
+	if (isScreen)ClientToScreen(&point);//转换为相对屏幕左上角的坐标(屏幕内的绝对坐标)
+		m_picture.ScreenToClient(&point);//全局坐标到客户区域坐标
 	TRACE("X=%d Y=%d\r\n", point.x, point.y);
 	//本地坐标到远程坐标
 	m_picture.GetWindowRect(clientRect);
