@@ -236,10 +236,11 @@ public:
 		}
 	}
 private:
+	HANDLE m_eventInvoke;//Æô¶¯ÊÂ¼þ
+	UINT m_nThreadID;
 	typedef void (CClientSocket::* MSGFUNC)(UINT nMsg, WPARAM wParam, LPARAM lParam);
 	std::map<UINT, MSGFUNC> m_mapFunc;
 	HANDLE m_hThread;
-	UINT m_nThreadID;
 	bool m_bAutoClose;
 	std::mutex m_lock;
 	static CClientSocket* m_instance;

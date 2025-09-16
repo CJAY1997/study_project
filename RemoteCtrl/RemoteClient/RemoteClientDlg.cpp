@@ -118,7 +118,7 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	//m_server_address = 0x7F000001;//127.0.0.1
 	//m_server_address = 0xC0A8021E;//192.168.2.30
 	//m_server_address = 0xC0A8026A; // 192.168.2.106
-	m_server_address = 0xC0A8B80A; // 192.168.2.106
+	m_server_address = 0xC0A802D4; // 192.168.2.212
 	m_nPort = _T("9527");
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
@@ -363,10 +363,10 @@ void CRemoteClientDlg::OnEnChangeEditPort() {
 
 LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
 	if (lParam == 0) {
-		CPacket* pPacket = (CPacket*)wParam;
-		if (pPacket != NULL) {
-			CPacket& head = *pPacket;
-			switch (pPacket->sCmd) {
+		if (wParam != NULL) {
+			CPacket head = *(CPacket*)wParam;
+			delete (CPacket*)wParam;
+			switch (head.sCmd) {
 			case 1://获取驱动信息
 			{
 				std::string drivers = head.strData;
