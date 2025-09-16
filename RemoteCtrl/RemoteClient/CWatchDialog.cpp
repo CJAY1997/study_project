@@ -7,6 +7,7 @@
 #include "afxdialogex.h"
 #include "RemoteClientDlg.h"
 #include "ClientController.h"
+#include "CJAYTool.h"
 
 // CWatchDialog 对话框
 
@@ -37,9 +38,11 @@ BEGIN_MESSAGE_MAP(CWatchDialog, CDialog)
 	ON_WM_RBUTTONDOWN()
 	ON_WM_RBUTTONUP()
 	ON_WM_MOUSEMOVE()
+	//注册消息函数
 	ON_STN_CLICKED(IDC_WATCH, &CWatchDialog::OnStnClickedWatch)
 	ON_BN_CLICKED(IDC_BTN_LOCK, &CWatchDialog::OnBnClickedBtnLock)
 	ON_BN_CLICKED(IDC_BTN_UNLOCK, &CWatchDialog::OnBnClickedBtnUnlock)
+	ON_MESSAGE(WM_SEND_PACK_ACK,&CWatchDialog::OnSendPacketAck)
 END_MESSAGE_MAP()
 
 // CWatchDialog 消息处理程序
@@ -49,29 +52,29 @@ BOOL CWatchDialog::OnInitDialog()
 	CDialog::OnInitDialog();
 
 	// TODO:  在此添加额外的初始化
-	SetTimer(0, 45, NULL);
+	//SetTimer(0, 45, NULL);
 	return TRUE;  // return TRUE unless you set the focus to a control
 				  // 异常: OCX 属性页应返回 FALSE
 }
 
 void CWatchDialog::OnTimer(UINT_PTR nIDEvent)//控件消息添加WM_TIMER, OnInitDialog()设置时间间隔
 {
-	if (nIDEvent == 0) {//只处理 ID 为 0 的定时器
-		if (m_isFull) {
-			CRect rect;
-			m_picture.GetClientRect(rect);
-			//显示图片  设备上下文DC:DeviceContext:文字\图形\绘制\背景
-			//pParent->GetImage().BitBlt(m_picture.GetDC()->GetSafeHdc(), 0, 0, SRCCOPY);//绘制
-			m_nObjHeight = m_image.GetHeight();
-			m_nObjWidth = m_image.GetWidth();
-			m_image.StretchBlt(
-				m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
-			m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
-			TRACE("更新图片完成 (%d)*(%d) %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
-			m_image.Destroy();//绘制完销毁
-			m_isFull = false;
-		}
-	}
+	//if (nIDEvent == 0) {//只处理 ID 为 0 的定时器
+	//	if (m_isFull) {
+	//		CRect rect;
+	//		m_picture.GetClientRect(rect);
+	//		//显示图片  设备上下文DC:DeviceContext:文字\图形\绘制\背景
+	//		//pParent->GetImage().BitBlt(m_picture.GetDC()->GetSafeHdc(), 0, 0, SRCCOPY);//绘制
+	//		m_nObjHeight = m_image.GetHeight();
+	//		m_nObjWidth = m_image.GetWidth();
+	//		m_image.StretchBlt(
+	//			m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
+	//		m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
+	//		TRACE("更新图片完成 (%d)*(%d) %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
+	//		m_image.Destroy();//绘制完销毁
+	//		m_isFull = false;
+	//	}
+	//}
 	CDialog::OnTimer(nIDEvent);
 }
 
@@ -92,6 +95,46 @@ CPoint CWatchDialog::UserPoint2ScreenPoint(CPoint& point, bool isScreen) {
 	TRACE("X:Width=%d Y:Height=%d\r\n", clientRect.Width(), clientRect.Height());
 	return CPoint(point.x * m_nObjWidth / clientRect.Width(),
 		point.y * m_nObjHeight / clientRect.Height());
+}
+
+LRESULT CWatchDialog::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
+	if (lParam == -1 || (lParam == -2)) {
+		//TODO:错误处理
+	}
+	else if (lParam == 1) {
+		//对方关闭了套接字
+	} else if (lParam == 0 || lParam > 0) {
+		CPacket* pPacket = (CPacket*)wParam;
+		if (pPacket != NULL) {
+			switch (pPacket->sCmd) {
+			case 6:
+			{
+				if (m_isFull) {
+					CCJAYTool::Byte2Image(m_image, pPacket->strData);
+					CRect rect;
+					m_picture.GetClientRect(rect);
+					m_nObjHeight = m_image.GetHeight();
+					m_nObjWidth = m_image.GetWidth();
+					m_image.StretchBlt(
+						m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
+					m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
+					TRACE("更新图片完成 (%d)*(%d) %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
+					m_image.Destroy();//绘制完销毁
+					m_isFull = false;
+				}
+				break;
+			}
+			case 5:
+			case 7:
+			case 8:
+				break;
+			default:
+				break;
+
+			}
+		}
+	}
+	return 0;
 }
 
 void CWatchDialog::OnLButtonDblClk(UINT nFlags, CPoint point) {

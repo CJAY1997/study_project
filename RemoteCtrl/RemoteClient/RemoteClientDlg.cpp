@@ -80,6 +80,7 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_WM_TIMER()
 	ON_NOTIFY(IPN_FIELDCHANGED, IDC_IPADDRESS_SERV, &CRemoteClientDlg::OnIpnFieldchangedIpaddressServ)
 	ON_EN_CHANGE(IDC_EDIT_PORT, &CRemoteClientDlg::OnEnChangeEditPort)
+	ON_MESSAGE(WM_SEND_PACK_ACK, &CRemoteClientDlg::OnSendPacketAck)
 END_MESSAGE_MAP()
 
 // CRemoteClientDlg 消息处理程序
@@ -205,25 +206,12 @@ void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
 void CRemoteClientDlg::OnBnClickedBtnFileinfo() {//获取盘符信息
 	TRACE("获取盘符信息\r\n");
 	std::list<CPacket> lstPackets;
-	int ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 1, true, NULL, 0);
-	if (ret == -1 || (lstPackets.size() <= 0)) {
+	bool ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 1, true, NULL, 0);
+	if (ret == false) {
 		AfxMessageBox(_T("命令处理失败!!!"));
 		return;
 	}
-	CPacket& head = lstPackets.front();
-	std::string drivers = head.strData;
-	std::string dr{};
-	m_Tree.DeleteAllItems();
-	for (size_t i{}; i < drivers.size(); i++) {
-		if (drivers[i] == ',') {
-			dr += ':';
-			HTREEITEM hTemp = m_Tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST);
-			m_Tree.InsertItem(NULL, hTemp, TVI_LAST);
-			dr.clear();
-			continue;
-		}
-		dr += drivers[i];
-	}
+	
 }
 
 void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目录文件信息
@@ -241,7 +229,7 @@ void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目
 	CString strPath = GetPath(hTreeSelected);
 	std::list<CPacket> lstPackets;
 	int filecounts{};
-	int nCmd = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	int nCmd = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(),(WPARAM)hTreeSelected);
 	int Count = lstPackets.size();
 	if (lstPackets.size() > 0) {
 		TRACE("lstPackets.size = %d\r\n",lstPackets.size());
@@ -371,4 +359,93 @@ void CRemoteClientDlg::OnEnChangeEditPort() {
 	UpdateData();//将对话框两个变量更新到后台
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
+}
+
+LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
+	if (lParam == 0) {
+		CPacket* pPacket = (CPacket*)wParam;
+		if (pPacket != NULL) {
+			CPacket& head = *pPacket;
+			switch (pPacket->sCmd) {
+			case 1://获取驱动信息
+			{
+				std::string drivers = head.strData;
+				std::string dr{};
+				m_Tree.DeleteAllItems();
+				for (size_t i{}; i < drivers.size(); i++) {
+					if (drivers[i] == ',') {
+						dr += ':';
+						HTREEITEM hTemp = m_Tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST);
+						m_Tree.InsertItem(NULL, hTemp, TVI_LAST);
+						dr.clear();
+						continue;
+					}
+					dr += drivers[i];
+				}
+			}
+			break;
+			case 2://获取文件信息
+			{
+				PFILEINFO pInfo = (PFILEINFO)(head).strData.c_str();
+				if (pInfo->HasNext == FALSE) break;
+				if (pInfo->IsDirectory) {
+					if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
+						break;
+					}
+					HTREEITEM hTemp = m_Tree.InsertItem(pInfo->szFileName, (HTREEITEM)lParam, TVI_LAST);
+					m_Tree.InsertItem("", hTemp, TVI_LAST);
+				}
+				else {
+					m_List.InsertItem(0, pInfo->szFileName);
+				}
+			}
+			break;
+			case 3:
+				TRACE("Run file success!\r\n");
+				break;
+			case 4:
+			{
+				static LONGLONG length = 0, index = 0;
+				if (length == 0) {
+					length = *(long long*)head.strData.c_str();
+					if (length == 0) {
+						AfxMessageBox("文件长度为零或者无法读取文件!!!");
+						CClientController::getInstance()->DownloadEnd();
+						break;
+					}
+				}
+				else if (length > 0 && index >= length) {
+					fclose((FILE*)lParam);
+					length = 0;
+					index = 0;
+					CClientController::getInstance()->DownloadEnd();
+				}
+				else {
+					FILE* pFile = (FILE*)lParam;
+					fwrite(head.strData.c_str(), 1, head.strData.size(),  pFile);
+					index += head.strData.size();
+				}
+			}
+			break;
+			case 9:
+				TRACE("Delete file success!\r\n");
+				break;
+			case 1981:
+				TRACE("Test connection success!\r\n");
+				break;
+			default:
+				TRACE("Unknow data received!: %d\r\n", head.sCmd);
+				break;
+
+			}
+		}
+	}
+	else if (lParam < 0) {
+
+		//TODO:错误处理
+	}
+	else if (lParam > 0) {
+		//对方关闭了套接字
+	}
+	return 0;
 }

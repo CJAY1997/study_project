@@ -44,20 +44,24 @@ enum {
 typedef struct PacketData{
 	std::string strData;
 	UINT nMode;
-	PacketData(BYTE* pData, size_t nLen, UINT mode) {
+	WPARAM wParam;
+	PacketData(BYTE* pData, size_t nLen, UINT mode, WPARAM nParam = 0) {
 		strData.resize(nLen);
 		memcpy((char*)strData.c_str(), pData, nLen);
 		((char*)strData.c_str())[nLen] = '\0';
 		nMode = mode;
+		wParam = nParam;
 	}
 	PacketData(const PacketData& other) {
 		strData = other.strData;
 		nMode = other.nMode;
+		wParam = other.wParam;
 	}
 	PacketData& operator=(const PacketData& other) {
 		if (this != &other) {
 			strData = other.strData;
 			nMode = other.nMode;
+			wParam = other.wParam;
 		}
 		return *this;
 	}
@@ -198,7 +202,7 @@ public:
 		}
 		return -1;
 	}
-	bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed = true);
+	bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed = true, WPARAM wParam=0);
 	/*bool SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks, bool isAutoClosed = true);*/
 
 	bool GetFilePath(std::string& strPath) {
@@ -252,7 +256,7 @@ private:
 	SOCKET m_sock;
 	CPacket m_packet;
 	static unsigned __stdcall threadEntry(void* arg);
-	void threadFunc();
+	//void threadFunc();
 	void threadFunc2();
 	bool Send(const CPacket& pack);
 	bool Send(const char* pData, size_t nSize) {

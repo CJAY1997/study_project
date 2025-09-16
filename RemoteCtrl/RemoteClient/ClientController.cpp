@@ -83,10 +83,10 @@ void CClientController::threadFunc() {
 	}
 }
 
-bool CClientController::SendCommandPacket(HWND hWnd, int nCmd, bool bAutoClose, BYTE* pData, size_t nLength) {//pData = nullptr, nLength = 0
+bool CClientController::SendCommandPacket(HWND hWnd, int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, WPARAM wParam) {//pData = nullptr, nLength = 0
 	TRACE("客户端发送命令: nCmd = %d %s start %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 	CClientSocket* pClient = CClientSocket::getInstance();
-	return pClient->SendPacket(hWnd, CPacket(nCmd, pData, nLength), bAutoClose);
+	return pClient->SendPacket(hWnd, CPacket(nCmd, pData, nLength), bAutoClose, wParam);
 }
 
 LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam) {
@@ -104,10 +104,16 @@ int CClientController::DownFile(CString strPath) {
 	if (result == IDOK) {//返回值是 IDOK 或 IDCANCEL，表示用户是点击了“确定”还是“取消”按钮。
 		m_strRemote = dlg.GetPathName();
 		m_strLocal = dlg.GetPathName();
-		m_hThreadDownload = (HANDLE)_beginthread(&CClientController::threadEntryForDownFile, 0, this);//参数1:线程的入口函数，必须是一个接受 void* 参数并返回 void 的函数
-		if (WaitForSingleObject(m_hThreadDownload, 0) == WAIT_TIMEOUT) {
+		FILE* pFile = fopen(m_strLocal, "wb+");
+		if (pFile == NULL) {
+			AfxMessageBox("本地没有权限保存该文件,或者文件无法创建!!!");
 			return -1;
 		}
+		SendCommandPacket(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_strRemote, m_strRemote.GetLength(), (WPARAM)pFile);
+		//m_hThreadDownload = (HANDLE)_beginthread(&CClientController::threadEntryForDownFile, 0, this);//参数1:线程的入口函数，必须是一个接受 void* 参数并返回 void 的函数
+		//if (WaitForSingleObject(m_hThreadDownload, 0) == WAIT_TIMEOUT) {
+		//	return -1;
+		//}
 		m_statusDlg.BeginWaitCursor();//光标设置为沙漏状态
 		m_statusDlg.m_info.SetWindowText(_T("命令正在执行中!"));
 		m_statusDlg.ShowWindow(SW_SHOW);// 显示状态对话框
@@ -137,7 +143,7 @@ void CClientController::threadDownloadFile() {
 	}
 	CClientSocket* pClient = CClientSocket::getInstance();
 	do {
-		int ret = SendCommandPacket(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_strRemote, m_strRemote.GetLength());
+		int ret = SendCommandPacket(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_strRemote, m_strRemote.GetLength(),(WPARAM)pFile);
 		long long nLength = *(long long*)pClient->GetPacket().strData.c_str();//先收到文件长度
 		//TRACE("nLength=%d\r\n", nLength);
 		if (nLength == 0) {
@@ -223,3 +229,9 @@ void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 //	char* pBuffer = (char*)wParam;
 //	return pClient->Send(pBuffer, (size_t)lParam);
 //}
+
+void CClientController::DownloadEnd() {
+	m_statusDlg.ShowWindow(SW_HIDE);
+	m_remoteDlg.EndWaitCursor();
+	m_remoteDlg.MessageBox(_T("下载完成!!"), _T("完成"));
+}

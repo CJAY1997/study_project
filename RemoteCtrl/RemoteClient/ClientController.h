@@ -52,14 +52,15 @@ public:
 		int nCmd, 
 		bool bAutoClose = true, //数据包收到后需要应答的窗口
 		BYTE* pData = nullptr, 
-		size_t nLength = 0
+		size_t nLength = 0,
+		WPARAM wparam=0
 	);
 
 	int GetImage(CImage& image) {
 		CClientSocket* pClient = CClientSocket::getInstance();
 		return CCJAYTool::Byte2Image(image, pClient->GetPacket().strData);
 	}
-
+	void DownloadEnd();
 	int DownFile(CString strPath);
 	void StartWatchScreen();
 
