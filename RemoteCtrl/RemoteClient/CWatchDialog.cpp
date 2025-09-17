@@ -85,52 +85,54 @@ void CWatchDialog::OnTimer(UINT_PTR nIDEvent)//控件消息添加WM_TIMER, OnIni
 //例如，GetCursorPos(&point)获取的是屏幕坐标。
 //窗口的 GetWindowRect()返回的也是屏幕坐标。
 
-CPoint CWatchDialog::UserPoint2ScreenPoint(CPoint& point, bool isScreen) {
+CPoint CWatchDialog::UserPoint2ScreenPoint(CPoint& point, bool isScreen) {// isScreen默认false
 	CRect clientRect;
 	if (isScreen)ClientToScreen(&point);//转换为相对屏幕左上角的坐标(屏幕内的绝对坐标)
 		m_picture.ScreenToClient(&point);//全局坐标到客户区域坐标
-	TRACE("X=%d Y=%d\r\n", point.x, point.y);
-	//本地坐标到远程坐标
-	m_picture.GetWindowRect(clientRect);
-	TRACE("X:Width=%d Y:Height=%d\r\n", clientRect.Width(), clientRect.Height());
+	TRACE("Screen坐标转换为Client坐标 X=%d Y=%d\r\n", point.x, point.y);
+	//本地坐标,到远程坐标
+	m_picture.GetWindowRect(clientRect);//获取 m_picture图片控件相对于屏幕的整个窗口矩形​
+	TRACE("监控控件的 X = %d Y = %d\r\n", clientRect.Width(), clientRect.Height());
 	return CPoint(point.x * m_nObjWidth / clientRect.Width(),
 		point.y * m_nObjHeight / clientRect.Height());
 }
 
 LRESULT CWatchDialog::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
+	TRACE("CWatchDialog threadId = %d\r\n", GetCurrentThreadId());
 	if (lParam == -1 || (lParam == -2)) {
 		//TODO:错误处理
 	}
 	else if (lParam == 1) {
 		//对方关闭了套接字
-	} else if (lParam == 0 || lParam > 0) {
+	} else {
 		CPacket* pPacket = (CPacket*)wParam;
 		if (pPacket != NULL) {
-			switch (pPacket->sCmd) {
+			CPacket head = *(CPacket*)wParam;
+			delete (CPacket*)wParam;
+			switch (head.sCmd) {
 			case 6:
 			{
-				if (m_isFull) {
-					CCJAYTool::Byte2Image(m_image, pPacket->strData);
-					CRect rect;
-					m_picture.GetClientRect(rect);
-					m_nObjHeight = m_image.GetHeight();
-					m_nObjWidth = m_image.GetWidth();
-					m_image.StretchBlt(
-						m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
-					m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
-					TRACE("更新图片完成 (%d)*(%d) %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
-					m_image.Destroy();//绘制完销毁
-					m_isFull = false;
-				}
+				CCJAYTool::Byte2Image(m_image, head.strData);
+				CRect rect;
+				m_picture.GetClientRect(rect);
+				m_nObjHeight = m_image.GetHeight();
+				m_nObjWidth = m_image.GetWidth();
+				m_image.StretchBlt(
+					m_picture.GetDC()->GetSafeHdc(), 0, 0, rect.Width(), rect.Height(), SRCCOPY);//缩放绘制
+				m_picture.InvalidateRect(NULL);// 刷新控件，触发重绘
+				TRACE("更新图片完成 (%d)*(%d) %08X\r\n", m_nObjWidth, m_nObjHeight, (HBITMAP)m_image);
+				m_image.Destroy();//绘制完销毁
 				break;
 			}
 			case 5:
+				TRACE("远程端应答了鼠标操作\r\n");
+				break;
 			case 7:
+				break;
 			case 8:
 				break;
 			default:
 				break;
-
 			}
 		}
 	}
@@ -150,21 +152,23 @@ void CWatchDialog::OnLButtonDblClk(UINT nFlags, CPoint point) {
 	}
 	CDialog::OnLButtonDblClk(nFlags, point);
 }
-
+//左键单击按下
 void CWatchDialog::OnLButtonDown(UINT nFlags, CPoint point) {
 	if (m_nObjWidth != -1 && m_nObjHeight != -1) {
-		TRACE("X=%d Y=%d\r\n", point.x, point.y);
+		TRACE("客户端捕获坐标X=%d Y=%d\r\n", point.x, point.y);
 		CPoint remote = UserPoint2ScreenPoint(point);
-		TRACE("X=%d Y=%d\r\n", point.x, point.y);
+		TRACE("转换后的坐标X=%d Y=%d\r\n", point.x, point.y);
+		TRACE("发送的远程坐标X=%d Y=%d\r\n", remote.x, remote.y);
 		MOUSEEV event;
-		event.ptXY = remote;
+		event.ptXY = remote;//ptXY是Point类 remote是CPoint类
 		event.nButton = 0;//左键
 		event.nAction = 2;//按下
-		CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 5, true, (BYTE*)&event, sizeof(event));
+		bool ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 5, true, (BYTE*)&event, sizeof(event));
+		TRACE("鼠标事件发送结果");
 	}
 	CDialog::OnLButtonDown(nFlags, point);
 }
-
+//左键单击抬起
 void CWatchDialog::OnLButtonUp(UINT nFlags, CPoint point) {
 	if (m_nObjWidth != -1 && m_nObjHeight != -1) {
 		CPoint remote = UserPoint2ScreenPoint(point);
@@ -176,7 +180,7 @@ void CWatchDialog::OnLButtonUp(UINT nFlags, CPoint point) {
 	}
 	CDialog::OnLButtonUp(nFlags, point);
 }
-
+//右键双击
 void CWatchDialog::OnRButtonDblClk(UINT nFlags, CPoint point) {
 	if (m_nObjWidth != -1 && m_nObjHeight != -1) {
 		CPoint remote = UserPoint2ScreenPoint(point);
@@ -188,7 +192,7 @@ void CWatchDialog::OnRButtonDblClk(UINT nFlags, CPoint point) {
 	}
 	CDialog::OnRButtonDblClk(nFlags, point);
 }
-
+//右键单击按下
 void CWatchDialog::OnRButtonDown(UINT nFlags, CPoint point) {
 	if (m_nObjWidth != -1 && m_nObjHeight != -1) {
 		CPoint remote = UserPoint2ScreenPoint(point);
@@ -200,7 +204,7 @@ void CWatchDialog::OnRButtonDown(UINT nFlags, CPoint point) {
 	}
 	CDialog::OnRButtonDown(nFlags, point);
 }
-
+//右键单击抬起
 void CWatchDialog::OnRButtonUp(UINT nFlags, CPoint point) {
 	if (m_nObjWidth != -1 && m_nObjHeight != -1) {
 		CPoint remote = UserPoint2ScreenPoint(point);
@@ -212,10 +216,10 @@ void CWatchDialog::OnRButtonUp(UINT nFlags, CPoint point) {
 	}
 	CDialog::OnRButtonUp(nFlags, point);
 }
-
+//鼠标移动
 void CWatchDialog::OnMouseMove(UINT nFlags, CPoint point) {
 	if (m_nObjWidth != -1 && m_nObjHeight != -1) {
-		CPoint remote = UserPoint2ScreenPoint(point, true);
+		CPoint remote = UserPoint2ScreenPoint(point);
 		MOUSEEV event;
 		event.ptXY = remote;
 		event.nButton = 8;//没有按键
@@ -242,11 +246,11 @@ void CWatchDialog::OnOK()//类视图-重写类里的OnOK()
 {
 	//CDialog::OnOK();//注释后窗口按回车键不会关闭
 }
-
+//锁机
 void CWatchDialog::OnBnClickedBtnLock() {
 	CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 7);
 }
-
+//解锁
 void CWatchDialog::OnBnClickedBtnUnlock() {
 	CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 8);
 }

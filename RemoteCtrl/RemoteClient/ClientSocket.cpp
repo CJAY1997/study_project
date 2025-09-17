@@ -34,7 +34,12 @@ bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed
 	UINT nMode = isAutoClosed ? CSM_AUTOCLOSE : 0;
 	std::string strOut;
 	pack.Data(strOut);
-	bool ret = PostThreadMessage(m_nThreadID, WM_SEND_PACK, (LPARAM)new PACKET_DATA((BYTE*)strOut.c_str(), strOut.size(), nMode, wParam), (LPARAM)hwnd);
+	PACKET_DATA* pData = new PACKET_DATA((BYTE*)strOut.c_str(), strOut.size(), nMode, wParam);
+	//Post消息到CClientSocket构造函数创建的threadEntry函数线程中去(threadEntry再调用CClientSocket::threadFunc2)//调用哪个?
+	bool ret = PostThreadMessage(m_nThreadID, WM_SEND_PACK, (LPARAM)pData, (LPARAM)hwnd);
+	if (ret == false) {
+		delete pData;
+	}
 	return ret;
 }
 
@@ -64,14 +69,14 @@ bool CClientSocket::SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks
 */
 
 unsigned CClientSocket::threadEntry(void* arg) {
-	TRACE("Client发包线程开启\r\n");
+	TRACE("ClientSocket发包线程开启,线程id为[%d]\r\n", GetCurrentThreadId());
 	CClientSocket* thiz = (CClientSocket*)arg;
 	thiz->threadFunc2();
 	_endthreadex(0);//__beginthread不加更好,可能会双重释放,__beginthreadex需要加
 	return 0;
 }
 /*
-void CClientSocket::threadFunc() { 
+void CClientSocket::threadFunc() {
 	std::string strBuffer;
 	strBuffer.resize(BUFFER_SIZE);
 	char* pBuffer = (char*)strBuffer.c_str();
@@ -120,7 +125,7 @@ void CClientSocket::threadFunc() {
 						SetEvent(head.hEvent);
 						if (it0 != m_mapAutoClosed.end()) {
 							TRACE("SetEvent %d %d\r\n", head.sCmd, it0->second);
-							
+
 						}
 						else {
 							TRACE("异常情况,没有对应的pair\r\n");
@@ -146,13 +151,14 @@ void CClientSocket::threadFunc() {
 */
 
 void CClientSocket::threadFunc2() {
+	TRACE("ClientSocket m_nThreadID=%d\r\n", m_nThreadID);
 	SetEvent(m_eventInvoke);
 	MSG msg;
 	while (::GetMessage(&msg, NULL, 0, 0)) {
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
-		if (m_mapFunc.find(msg.message)!=m_mapFunc.end()) {
-			(this->*m_mapFunc[msg.message])(msg.message,msg.wParam,msg.lParam);
+		if (m_mapFunc.find(msg.message) != m_mapFunc.end()) {
+			(this->*m_mapFunc[msg.message])(msg.message, msg.wParam, msg.lParam);
 		}
 	}
 }
@@ -191,8 +197,8 @@ CClientSocket::CClientSocket(const CClientSocket& other) {
 	m_nIP = other.m_nIP;
 	m_nPort = other.m_nPort;
 	std::map<UINT, CClientSocket::MSGFUNC>::const_iterator it = other.m_mapFunc.begin();
-	for (;it!=other.m_mapFunc.end();it++) {
-		m_mapFunc.insert(std::pair<UINT,MSGFUNC>(it->first,it->second));
+	for (; it != other.m_mapFunc.end(); it++) {
+		m_mapFunc.insert(std::pair<UINT, MSGFUNC>(it->first, it->second));
 	}
 }
 
@@ -216,15 +222,16 @@ void CClientSocket::SendPack(UINT nMsg, WPARAM wParam, LPARAM lParam) {
 			std::string strBuffer;//这里为什么不直接定义char*类型的缓冲区
 			strBuffer.resize(BUFFER_SIZE);
 			char* pBuffer = (char*)strBuffer.c_str();
-			while (m_sock!=INVALID_SOCKET) {
-				int length = recv(m_sock, pBuffer+index, BUFFER_SIZE-index, 0);
+			while (m_sock != INVALID_SOCKET) {
+				int length = recv(m_sock, pBuffer + index, BUFFER_SIZE - index, 0);
 				if (length > 0 || index > 0) {
 					index += (size_t)length;
 					size_t nLen = index;
 					CPacket pack((BYTE*)pBuffer, nLen);
 					if (nLen > 0) {
+						TRACE("ack pack %d to hWnd %08X\r\n");
 						::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), data.wParam);
-						if (data.nMode& CSM_AUTOCLOSE) {
+						if (data.nMode & CSM_AUTOCLOSE) {
 							CloseSocket();
 							return;
 						}

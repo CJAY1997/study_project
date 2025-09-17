@@ -121,7 +121,7 @@ private:
 	typedef LRESULT(CClientController::* MSGFUNC)(UINT nMsg, WPARAM wParam, LPARAM lParam);//LRESULT是一个 ​32 位（或 64 位）有符号整数​（具体定义：typedef LONG_PTR LRESULT;）用于承载 ​消息处理的结果状态​ 或 ​特定数据​（如句柄、标志位等）,窗口过程是处理 Windows 消息（如鼠标点击、键盘输入）的回调函数 返回值 LRESULT​：表示消息处理结果（例如 0表示成功处理，非零值可能表示错误或特殊状态）。
 	static CClientController* m_instance;
 	static std::map <UINT, MSGFUNC> m_mapFunc;
-	CWatchDialog m_watchDlg;
+	CWatchDialog m_watchDlg;//消息包,在对话框关闭之后,可能导致内存泄露
 	CRemoteClientDlg m_remoteDlg;
 	CStatusDlg m_statusDlg;
 	HANDLE m_hThread;

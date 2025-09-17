@@ -19,7 +19,7 @@ CClientController* CClientController::getInstance() {
 			// 传统写法
 			m_instance->m_mapFunc.insert(std::pair<UINT, MSGFUNC>(MsgFuncs[i].nMsg, MsgFuncs[i].func));
 			//m_instance->m_mapFunc.insert(std::make_pair(MsgFuncs[i].nMsg, MsgFuncs[i].func));//make_pair自动推导类型
-			//// 现代C++推荐写法
+			// 现代C++推荐写法
 			//m_instance->m_mapFunc.insert({ MsgFuncs[i].nMsg, MsgFuncs[i].func });//更简洁
 			//m_instance->m_mapFunc.emplace(MsgFuncs[i].nMsg, MsgFuncs[i].func);;//更高效,用于在容器中“原地构造”元素。它接受构造元素所需的参数，容器在内部直接用这些参数构造元素对象，避免了额外的拷贝或移动
 		}
@@ -60,7 +60,7 @@ void CClientController::threadFunc() {
 	while (::GetMessage(&msg, NULL, 0, 0)) {//消息循环
 		TRACE("消息循环线程执行中.....\r\n");
 		::TranslateMessage(&msg);// 消息转换-转换键盘消息为字符格式（WM_KEYDOWN→ WM_CHAR）
-		::DispatchMessage(&msg);//消息分发	调用目标窗口的 WndProc处理消息。将消息发送到窗口过程以进行处理。
+		::DispatchMessage(&msg);// 消息分发	调用目标窗口的 WndProc处理消息。将消息发送到窗口过程以进行处理。
 		if (msg.message == WM_SEND_MESSAGE) {
 			MSGINFO* pmsg = (MSGINFO*)msg.wParam;
 			HANDLE hEvent = (HANDLE)msg.lParam;
@@ -84,7 +84,7 @@ void CClientController::threadFunc() {
 }
 
 bool CClientController::SendCommandPacket(HWND hWnd, int nCmd, bool bAutoClose, BYTE* pData, size_t nLength, WPARAM wParam) {//pData = nullptr, nLength = 0
-	TRACE("客户端发送命令: nCmd = %d %s start %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
+	TRACE("客户端发送命令: nCmd = %d, %s start,GetTickCount64 = %lld\r\n", nCmd, __FUNCTION__, GetTickCount64());
 	CClientSocket* pClient = CClientSocket::getInstance();
 	bool ret = pClient->SendPacket(hWnd, CPacket(nCmd, pData, nLength), bAutoClose, wParam);
 	return ret;
@@ -95,6 +95,7 @@ LRESULT CClientController::OnShowStatus(UINT nMsg, WPARAM wParam, LPARAM lParam)
 }
 
 LRESULT CClientController::OnShowWatcher(UINT nMsg, WPARAM wParam, LPARAM lParam) {
+	TRACE("m_watchDlg.DoModal()\r\n");
 	return m_watchDlg.DoModal();
 }
 
@@ -176,6 +177,7 @@ void CClientController::StartWatchScreen() {
 	//m_watchDlg.SetParent(&m_remoteDlg);
 	m_hThreadWatch = (HANDLE)_beginthread(&CClientController::threadEntryForWatchData, 0, this);
 	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
+	TRACE("m_watchDlg.DoModal()\r\n");
 	m_watchDlg.DoModal();
 	m_isClosed = true;
 	WaitForSingleObject(m_hThreadWatch, 500);
@@ -191,30 +193,26 @@ void CClientController::threadEntryForWatchData(void* arg) {
 
 void CClientController::threadWatchScreen() {//可能存在异步问题,导致程序崩溃
 	Sleep(50);
+	ULONGLONG nTick = GetTickCount64();
 	while (!m_isClosed) {
 		if (m_watchDlg.isFull() == false) {
-			std::list<CPacket> lstPacks;
-			int ret = SendCommandPacket(m_watchDlg.GetSafeHwnd(), false, NULL, 0);
+			if (GetTickCount64() - nTick < 200) {//如果时间差小于50ms
+				Sleep(200 - (DWORD)(GetTickCount64() - nTick));//那就休够50ms
+			}
+			nTick = GetTickCount64();//更新nTick
+			bool ret = SendCommandPacket(m_watchDlg.GetSafeHwnd(), 6, false, NULL, 0);
 			//TODO:添加消息响应函数WM_SEND_PACK_ACK
 			//TODO:控制发送频率
-			TRACE("开始监控\r\n");
-			if (ret == 6) {
-				if (CCJAYTool::Byte2Image(m_watchDlg.GetImage(), lstPacks.front().strData) == 0) {
-					m_watchDlg.SetImageStatus(true);
-					TRACE("成功设置图片 %08X\r\n", (HBITMAP)m_watchDlg.GetImage());
-					//TRACE("和校验%: %04X\r\n", lstPacks.front().sSum);
-				}
-				else {
-					TRACE("获取图片失败! ret = %d\r\n", ret);
-				}
+			if (ret == true) {
+				TRACE("成功发送请求图片命令\r\n");
 			}
 			else {
-				TRACE("获取图片失败! ret = %d\r\n", ret);
+				TRACE(_T("获取图片失败! ret = %d\r\n"), ret);
 			}
 		}
 		Sleep(1);
 	}
-	TRACE("Client: thread end %d\r\n",m_isClosed);
+	TRACE(_T("Client: thread end %d\r\n"), m_isClosed);
 }
 
 //LRESULT CClientController::OnSendPack(UINT nMsg, WPARAM wParam, LPARAM lParam)

@@ -270,7 +270,7 @@ protected:
 		case 0x84://中键放开
 			mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
 			break;
-		case 0x08://单纯的鼠标移动
+		case 0x08://鼠标移动
 			mouse_event(MOUSEEVENTF_MOVE, mouse.ptXY.x, mouse.ptXY.y, 0, GetMessageExtraInfo());
 			break;
 		}
