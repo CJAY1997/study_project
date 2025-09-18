@@ -24,8 +24,6 @@ public:
 	int InitController();
 	//启动
 	int Invoke(CWnd*& m_pMainWnd);
-	//发送消息
-	LRESULT SendMessage(MSG msg);
 	//更新网络服务器的地址
 	void UpdateAddress(int nIP, int nPort) {
 		CClientSocket::getInstance()->UpdateAddress(nIP, nPort);
@@ -65,8 +63,6 @@ public:
 	void StartWatchScreen();
 
 protected:
-	static void threadEntryForDownFile(void* arg);//线程入口函数：线程入口函数必须是非成员函数或静态成员函数。所以不会有this指针,所以在类内只能定义为static成员函数
-	void threadDownloadFile();
 	static void threadEntryForWatchData(void* arg);
 	void threadWatchScreen();
 	//构造函数
@@ -74,7 +70,6 @@ protected:
 	{
 		m_isClosed = true;
 		m_hThread = INVALID_HANDLE_VALUE;
-		m_hThreadDownload = INVALID_HANDLE_VALUE;
 		m_hThreadWatch = INVALID_HANDLE_VALUE;
 		m_nThreadID = -1;
 	}
@@ -125,7 +120,6 @@ private:
 	CRemoteClientDlg m_remoteDlg;
 	CStatusDlg m_statusDlg;
 	HANDLE m_hThread;
-	HANDLE m_hThreadDownload;
 	HANDLE m_hThreadWatch;
 	bool m_isClosed;//监视是否关闭
 	CString m_strRemote;//下载文件的远程路径

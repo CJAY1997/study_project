@@ -32,15 +32,6 @@ int CClientController::Invoke(CWnd*& m_pMainWnd) {//Invoke调用的意思
 	return m_remoteDlg.DoModal();
 }
 
-LRESULT CClientController::SendMessage(MSG msg) {
-	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);//唯一的,可以替代uuid
-	MSGINFO info(msg);
-	PostThreadMessage(m_nThreadID, WM_SEND_MESSAGE, (WPARAM)&info, (LPARAM)&hEvent);//将消息放入目标线程的消息队列，调用线程非阻塞
-	WaitForSingleObject(hEvent, INFINITE);//等待hevent事件
-	CloseHandle(hEvent);
-	return info.result;
-}
-
 int CClientController::InitController() {
 	m_hThread = (HANDLE)_beginthreadex(NULL, 0, &CClientController::threadEntry, this, 0, &m_nThreadID);//基于CreateThread,_beginthread成功创建线程，返回线程句柄（可转换为 HANDLE 用于系统API）
 	m_statusDlg.Create(IDD_DLG_STATUS, &m_remoteDlg);
@@ -130,52 +121,8 @@ int CClientController::DownFile(CString strPath) {
 	return 0;
 }
 
-void CClientController::threadEntryForDownFile(void* arg) {
-	CClientController* thiz = (CClientController*)arg;
-	thiz->threadDownloadFile();
-}
-
-void CClientController::threadDownloadFile() {
-	FILE* pFile = fopen(m_strLocal, "wb+");
-	if (pFile == NULL) {
-		AfxMessageBox("本地没有权限保存该文件,或者文件无法创建!!!");
-		m_statusDlg.ShowWindow(SW_HIDE);
-		m_statusDlg.EndWaitCursor();
-		return;
-	}
-	CClientSocket* pClient = CClientSocket::getInstance();
-	do {
-		int ret = SendCommandPacket(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_strRemote, m_strRemote.GetLength(),(WPARAM)pFile);
-		long long nLength = *(long long*)pClient->GetPacket().strData.c_str();//先收到文件长度
-		//TRACE("文件长度为nLength=%d\r\n", nLength);
-		if (nLength == 0) {
-			AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
-			break;
-		}
-		long long nCount = 0;
-		while (nCount < nLength) {
-			ret = pClient->DealCommand();
-			if (ret < 0) {
-				AfxMessageBox("传输失败!!");
-				TRACE("传输失败: ret =%d\r\n", ret);
-				break;
-			}
-			CPacket packet(pClient->GetPacket());
-			size_t t = fwrite(pClient->GetPacket().strData.c_str(), 1, pClient->GetPacket().strData.size(), pFile);
-			nCount += pClient->GetPacket().strData.size();
-		}
-	} while (false);
-	fclose(pFile);
-	pClient->CloseSocket();
-	m_statusDlg.ShowWindow(SW_HIDE);
-	m_remoteDlg.EndWaitCursor();
-	m_remoteDlg.MessageBox(_T("文件下载完成!"), _T("完成"));
-	m_remoteDlg.LoadFileFinfo();
-}
-
 void CClientController::StartWatchScreen() {
 	m_isClosed = false;
-	//m_watchDlg.SetParent(&m_remoteDlg);
 	m_hThreadWatch = (HANDLE)_beginthread(&CClientController::threadEntryForWatchData, 0, this);
 	// GetDlgItem(IDC_BTN_START_WATCH)->EnableWindow(FALSE);//点击之后按钮禁用
 	TRACE("m_watchDlg.DoModal()\r\n");

@@ -80,13 +80,56 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_MESSAGE(WM_SEND_PACK_ACK, &CRemoteClientDlg::OnSendPacketAck)
 END_MESSAGE_MAP()
 
+void CRemoteClientDlg::DealCommand(WORD nCmd, const std::string& strData, LPARAM lParam) {
+	switch (nCmd) {
+	case 1://获取驱动信息
+		Str2Tree(strData, m_Tree);
+		break;
+	case 2://获取文件信息
+		UpdateFileInfo(*(PFILEINFO)strData.c_str(), (HTREEITEM)lParam);
+		break;
+	case 3:
+		MessageBox("打开文件完成!", "操作完成", MB_ICONINFORMATION);
+		break;
+	case 4:
+		UpdateDownloadFile(strData, (FILE*)(lParam));
+		break;
+	case 9:
+		MessageBox("删除文件完成!", "操作完成", MB_ICONINFORMATION);
+		break;
+	case 1981:
+		MessageBox("Test connection success!", "成功", MB_ICONINFORMATION);
+		break;
+	default:
+		TRACE("Unknow data received!: %d\r\n", nCmd);
+		break;
+	}
+}
+
+void CRemoteClientDlg::InitUIData() {
+	// 设置此对话框的图标。  当应用程序主窗口不是对话框时，框架将自动
+	//  执行此操作
+	SetIcon(m_hIcon, TRUE);			// 设置大图标
+	SetIcon(m_hIcon, FALSE);		// 设置小图标
+	// TODO: 在此添加额外的初始化代码
+	UpdateData();//控件的数据 → 拷贝到 类成员变量
+	//m_server_address = 0x7F000001;//127.0.0.1
+	//m_server_address = 0xC0A8021E;//192.168.2.30
+	//m_server_address = 0xC0A8026A; // 192.168.2.106
+	m_server_address = 0xC0A802D4; // 192.168.2.212
+	m_nPort = _T("9527");
+	CClientController* pController = CClientController::getInstance();
+	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
+	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性 类成员变量的数据 → 设置到 控件
+	m_dlgStatus.Create(IDD_DLG_STATUS, this);
+	m_dlgStatus.ShowWindow(SW_HIDE);
+}
+
 // CRemoteClientDlg 消息处理程序
 
 BOOL CRemoteClientDlg::OnInitDialog() {
 	CDialogEx::OnInitDialog();
-
 	// 将“关于...”菜单项添加到系统菜单中。
-
 	// IDM_ABOUTBOX 必须在系统命令范围内。
 	ASSERT((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);
 	ASSERT(IDM_ABOUTBOX < 0xF000);
@@ -102,23 +145,7 @@ BOOL CRemoteClientDlg::OnInitDialog() {
 			pSysMenu->AppendMenu(MF_STRING, IDM_ABOUTBOX, strAboutMenu);
 		}
 	}
-	// 设置此对话框的图标。  当应用程序主窗口不是对话框时，框架将自动
-	//  执行此操作
-	SetIcon(m_hIcon, TRUE);			// 设置大图标
-	SetIcon(m_hIcon, FALSE);		// 设置小图标
-
-	// TODO: 在此添加额外的初始化代码
-	UpdateData();//控件的数据 → 拷贝到 类成员变量
-	//m_server_address = 0x7F000001;//127.0.0.1
-	//m_server_address = 0xC0A8021E;//192.168.2.30
-	//m_server_address = 0xC0A8026A; // 192.168.2.106
-	m_server_address = 0xC0A802D4; // 192.168.2.212
-	m_nPort = _T("9527");
-	CClientController* pController = CClientController::getInstance();
-	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));
-	UpdateData(FALSE);//更新控件可以让用户看到他们输入或选择的信息，确保界面与数据的一致性 类成员变量的数据 → 设置到 控件
-	m_dlgStatus.Create(IDD_DLG_STATUS, this);
-	m_dlgStatus.ShowWindow(SW_HIDE);
+	InitUIData();//初始化UI数据
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
 
@@ -135,11 +162,9 @@ void CRemoteClientDlg::OnSysCommand(UINT nID, LPARAM lParam) {
 // 如果向对话框添加最小化按钮，则需要下面的代码
 //  来绘制该图标。  对于使用文档/视图模型的 MFC 应用程序，
 //  这将由框架自动完成。
-
 void CRemoteClientDlg::OnPaint() {
 	if (IsIconic()) {
 		CPaintDC dc(this); // 用于绘制的设备上下文
-
 		SendMessage(WM_ICONERASEBKGND, reinterpret_cast<WPARAM>(dc.GetSafeHdc()), 0);
 
 		// 使图标在工作区矩形中居中
@@ -208,14 +233,15 @@ void CRemoteClientDlg::LoadFileFinfo() {
 	HTREEITEM hTreeSelected = m_Tree.HitTest(ptMouse, 0);//检测在指定坐标处是否有树项被点击,返回一个HTREEITEM类型的值，表示在该鼠标位置上所对应的树项。如果该位置没有任何树项，返回值将为NULL
 	if (hTreeSelected == NULL)//如果啥也没点到,直接返回
 		return;
-	if (m_Tree.GetChildItem(hTreeSelected) == NULL)//如果点击的是文件,返回
-		return;
+	//if (m_Tree.GetChildItem(hTreeSelected) == NULL)//如果点击的是文件,返回
+	//	return;
 	DeleteTreeChildrenItem(hTreeSelected);//每次点击都要删除所有子节点
 	m_List.DeleteAllItems();
 	CString strPath = GetPath(hTreeSelected);
 	TRACE("hTreeSelected %08X\r\n", hTreeSelected);
 	CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(), (WPARAM)hTreeSelected);
 }
+
 //刷新文件
 void CRemoteClientDlg::LoadFileCurrent() {
 	TRACE("点击了文件夹,正在刷新文件信息....\r\n");
@@ -235,6 +261,71 @@ void CRemoteClientDlg::LoadFileCurrent() {
 		continue;
 	}
 	//CClientController::getInstance()->CloseSocket();
+}
+
+void CRemoteClientDlg::Str2Tree(const std::string& drivers, CTreeCtrl& tree) {
+	std::string dr{};
+	tree.DeleteAllItems();
+	for (size_t i{}; i < drivers.size(); i++) {
+		if (drivers[i] == ',') {
+			dr += ':';
+			//向树形控件中插入一个新的根节点。
+			HTREEITEM hTemp = tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST);//TVI_ROOT: 这是一个特殊的预定义句柄，表示将新节点作为根节点插入。根节点在树的最顶层，没有父节点 
+																				//TVI_LAST: 这个参数指定新节点在同级节点中的插入位置。TVI_LAST表示添加到同级节点的最后​
+			tree.InsertItem(NULL, hTemp, TVI_LAST);//插入空的子节点
+			dr.clear();
+			continue;
+		}
+		dr += drivers[i];
+	}
+}
+
+void CRemoteClientDlg::UpdateFileInfo(const FILEINFO& finfo, HTREEITEM hParaent) {
+	TRACE("HasNext[%d], isDirectory[%d], FileName:[%s]\r\n", finfo.HasNext, finfo.IsDirectory, finfo.szFileName);
+	if (finfo.HasNext == FALSE) return;
+	if (finfo.IsDirectory) {
+		if (CString(finfo.szFileName) == "." || CString(finfo.szFileName) == "..") {
+			return;
+		}
+		TRACE("hselected %08X\r\n", hParaent);
+		HTREEITEM hTemp = m_Tree.InsertItem(finfo.szFileName, (HTREEITEM)hParaent, TVI_LAST);
+		m_Tree.InsertItem("", hTemp, TVI_LAST);
+		m_Tree.Expand((HTREEITEM)hParaent, TVE_EXPAND);
+	}
+	else {
+		m_List.InsertItem(0, finfo.szFileName);
+	}
+}
+
+void CRemoteClientDlg::UpdateDownloadFile(const std::string& strData, FILE* pFile)
+{
+	static LONGLONG length = 0, index = 0;
+	TRACE("length %d index %d\r\n", length, index);
+	if (length == 0) {
+		length = *(long long*)strData.c_str();
+		if (length == 0) {
+			AfxMessageBox("文件长度为零或者无法读取文件!!!");
+			CClientController::getInstance()->DownloadEnd();
+			return;
+		}
+	}
+	else if (length > 0 && index >= length) {
+		fclose(pFile);
+		length = 0;
+		index = 0;
+		CClientController::getInstance()->DownloadEnd();
+	}
+	else {
+		fwrite(strData.c_str(), 1, strData.size(), pFile);
+		index += strData.size();
+		TRACE("Download file index = %d\r\n");
+		if (index >= length) {
+			fclose(pFile);
+			length = 0;
+			index = 0;
+			CClientController::getInstance()->DownloadEnd();
+		}
+	}
 }
 
 void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键单击左边树节点
@@ -333,92 +424,12 @@ LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
 		//对方关闭了套接字
 		TRACE("socket is closed!\r\n");
 	}
-	else if (wParam != NULL) {
+	else {
+		if (wParam != NULL) {
 			CPacket head = *(CPacket*)wParam;
 			delete (CPacket*)wParam;
-			switch (head.sCmd) {
-			case 1://获取驱动信息
-			{
-				std::string drivers = head.strData;
-				std::string dr{};
-				m_Tree.DeleteAllItems();
-				for (size_t i{}; i < drivers.size(); i++) {
-					if (drivers[i] == ',') {
-						dr += ':';
-						HTREEITEM hTemp = m_Tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST);
-						m_Tree.InsertItem(NULL, hTemp, TVI_LAST);
-						dr.clear();
-						continue;
-					}
-					dr += drivers[i];
-				}
-			}
-			break;
-			case 2://获取文件信息
-			{
-				PFILEINFO pInfo = (PFILEINFO)(head).strData.c_str();
-				TRACE("HasNext[%d], isDirectory[%d], FileName:[%s]\r\n", pInfo->HasNext, pInfo->IsDirectory, pInfo->szFileName);
-				if (pInfo->HasNext == FALSE) break;
-				if (pInfo->IsDirectory) {
-					if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
-						break;
-					}
-					TRACE("hselected %08X\r\n", lParam);
-					HTREEITEM hTemp = m_Tree.InsertItem(pInfo->szFileName, (HTREEITEM)lParam, TVI_LAST);
-					m_Tree.InsertItem("", hTemp, TVI_LAST);
-					m_Tree.Expand((HTREEITEM)lParam, TVE_EXPAND);
-				}
-				else {
-					m_List.InsertItem(0, pInfo->szFileName);
-				}
-			}
-			break;
-			case 3:
-				TRACE("Run file success!\r\n");
-				break;
-			case 4:
-			{
-				static LONGLONG length = 0, index = 0;
-				TRACE("length %d index %d\r\n", length, index);
-				if (length == 0) {
-					length = *(long long*)head.strData.c_str();
-					if (length == 0) {
-						AfxMessageBox("文件长度为零或者无法读取文件!!!");
-						CClientController::getInstance()->DownloadEnd();
-						break;
-					}
-				}
-				else if (length > 0 && index >= length) {
-					fclose((FILE*)lParam);
-					length = 0;
-					index = 0;
-					CClientController::getInstance()->DownloadEnd();
-				}
-				else {
-					FILE* pFile = (FILE*)lParam;
-					fwrite(head.strData.c_str(), 1, head.strData.size(), pFile);
-					index += head.strData.size();
-					TRACE("index = %d\r\n");
-					if (index>=length) {
-						fclose(pFile);
-						length = 0;
-						index = 0;
-						CClientController::getInstance()->DownloadEnd();
-					}
-				}
-			}
-			break;
-			case 9:
-				TRACE("Delete file success!\r\n");
-				break;
-			case 1981:
-				TRACE("Test connection success!\r\n");
-				break;
-			default:
-				TRACE("Unknow data received!: %d\r\n", head.sCmd);
-				break;
-
-			}
+			CRemoteClientDlg::DealCommand(head.sCmd, head.strData, lParam);
 		}
+	}
 	return 0;
 }
