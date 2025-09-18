@@ -1,4 +1,4 @@
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "ClientSocket.h"
 
 CClientSocket* CClientSocket::m_instance = NULL;
@@ -17,13 +17,13 @@ bool CClientSocket::InitSocket() {
 	serv_adr.sin_addr.s_addr = htonl(m_nIP);
 	serv_adr.sin_port = htons(m_nPort);
 	if (serv_adr.sin_addr.s_addr == INADDR_NONE) {
-		AfxMessageBox("Ö¸¶¨µÄIPµØÖ·,²»´æÔÚ!");
+		AfxMessageBox("æŒ‡å®šçš„IPåœ°å€,ä¸å­˜åœ¨!");
 		return false;
 	}
 	int ret = connect(m_sock, (sockaddr*)&serv_adr, sizeof(serv_adr));
 	if (ret == -1) {
-		AfxMessageBox("Á¬½ÓÊ§°Ü");
-		TRACE("Á¬½ÓÊ§°Ü:%d %s\r\n", WSAGetLastError(), CCJAYTool::GetErrInfo(WSAGetLastError()).c_str());
+		AfxMessageBox("è¿æ¥å¤±è´¥");
+		TRACE("è¿æ¥å¤±è´¥:%d %s\r\n", WSAGetLastError(), CCJAYTool::GetErrInfo(WSAGetLastError()).c_str());
 		return false;
 	}
 	TRACE("Socket init done!\r\n");
@@ -35,7 +35,7 @@ bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed
 	std::string strOut;
 	pack.Data(strOut);
 	PACKET_DATA* pData = new PACKET_DATA((BYTE*)strOut.c_str(), strOut.size(), nMode, wParam);
-	//PostÏûÏ¢µ½CClientSocket¹¹Ôìº¯Êı´´½¨µÄthreadEntryº¯ÊıÏß³ÌÖĞÈ¥(threadEntryÔÙµ÷ÓÃCClientSocket::threadFunc2)//µ÷ÓÃÄÄ¸ö?
+	//Postæ¶ˆæ¯åˆ°CClientSocketæ„é€ å‡½æ•°åˆ›å»ºçš„threadEntryå‡½æ•°çº¿ç¨‹ä¸­å»(threadEntryå†è°ƒç”¨CClientSocket::threadFunc2)//è°ƒç”¨å“ªä¸ª?
 	bool ret = PostThreadMessage(m_nThreadID, WM_SEND_PACK, (LPARAM)pData, (LPARAM)hwnd);
 	if (ret == false) {
 		delete pData;
@@ -45,8 +45,8 @@ bool CClientSocket::SendPacket(HWND hwnd, const CPacket& pack, bool isAutoClosed
 
 /*
 bool CClientSocket::SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks, bool isAutoClosed) {
-	if (m_sock == INVALID_SOCKET && m_hThread == INVALID_HANDLE_VALUE) {//Èç¹ûÌ×½Ó×ÖÒÑ¾­¹Ø±Õ
-		m_hThread = (HANDLE)_beginthread(&CClientSocket::threadEntry, 0, this);//¿ªÒ»¸öÏß³Ì·¢°ü,ÀïÃæ»á³õÊ¼»¯ÍøÂç
+	if (m_sock == INVALID_SOCKET && m_hThread == INVALID_HANDLE_VALUE) {//å¦‚æœå¥—æ¥å­—å·²ç»å…³é—­
+		m_hThread = (HANDLE)_beginthread(&CClientSocket::threadEntry, 0, this);//å¼€ä¸€ä¸ªçº¿ç¨‹å‘åŒ…,é‡Œé¢ä¼šåˆå§‹åŒ–ç½‘ç»œ
 		TRACE("start thread\r\n");
 	}
 	m_lock.lock();
@@ -58,21 +58,21 @@ bool CClientSocket::SendPacket(const CPacket& pack, std::list<CPacket>& lstPacks
 	WaitForSingleObject(pack.hEvent, INFINITE);
 	TRACE("cmd:%d event [%08X] thread id[%d]\r\n", pack.sCmd, pack.hEvent, GetCurrentThreadId());
 	std::map<HANDLE, std::list<CPacket>&>::iterator it = m_mapAck.find(pack.hEvent);
-	if (it != m_mapAck.end()) { //!=m_mapAck.end()±íÊ¾ÓĞÓ¦´ğ½á¹û,ÊÕ°üÍêµÄÊ±ºòÉèÖÃµÄ
+	if (it != m_mapAck.end()) { //!=m_mapAck.end()è¡¨ç¤ºæœ‰åº”ç­”ç»“æœ,æ”¶åŒ…å®Œçš„æ—¶å€™è®¾ç½®çš„
 		m_lock.lock();
 		m_mapAck.erase(it);
 		m_lock.unlock();
 		return true;
 	}
-	return false; //Ã»ÓĞÓ¦´ğ½á¹û,·µ»Ø´íÎó
+	return false; //æ²¡æœ‰åº”ç­”ç»“æœ,è¿”å›é”™è¯¯
 }
 */
 
 unsigned CClientSocket::threadEntry(void* arg) {
-	TRACE("ClientSocket·¢°üÏß³Ì¿ªÆô,Ïß³ÌidÎª[%d]\r\n", GetCurrentThreadId());
+	TRACE("ClientSocketå‘åŒ…çº¿ç¨‹å¼€å¯,çº¿ç¨‹idä¸º[%d]\r\n", GetCurrentThreadId());
 	CClientSocket* thiz = (CClientSocket*)arg;
 	thiz->threadFunc2();
-	_endthreadex(0);//__beginthread²»¼Ó¸üºÃ,¿ÉÄÜ»áË«ÖØÊÍ·Å,__beginthreadexĞèÒª¼Ó
+	_endthreadex(0);//__beginthreadä¸åŠ æ›´å¥½,å¯èƒ½ä¼šåŒé‡é‡Šæ”¾,__beginthreadexéœ€è¦åŠ 
 	return 0;
 }
 /*
@@ -90,12 +90,12 @@ void CClientSocket::threadFunc() {
 			CPacket& head = m_lstSend.front();
 			m_lock.unlock();
 			if (Send(head) == false) {
-				TRACE("·¢ËÍÊ§°Ü!!!\r\n");
+				TRACE("å‘é€å¤±è´¥!!!\r\n");
 				continue;
 			}
 			std::map<HANDLE, std::list<CPacket>&>::iterator it = m_mapAck.find(head.hEvent);
-			//·µ»ØÒ»¸ö std::pair<iterator, bool>£ºiterator£ºÖ¸Ïò²åÈëÔªËØµÄÎ»ÖÃ¡£bool£ºÈç¹û²åÈë³É¹¦(mapÖĞ²»´æÔÚ)·µ»Ø true£¬Èç¹û¼üÒÑ´æÔÚÔò·µ»Øfalse¡£
-			//if (it != m_mapAck.end()) {//1.Èç¹ûÕÒµ½ÁËÖ¸¶¨µÄ¼ü£¬Ôò·µ»ØÖ¸Ïò¸Ã¼üÖµ¶ÔµÄµü´úÆ÷2.Èç¹ûÃ»ÓĞÕÒµ½Ö¸¶¨µÄ¼ü£¬Ôò·µ»Ø map.end()£¨¼´Ö¸ÏòÈİÆ÷Ä©Î²µÄµü´úÆ÷£©
+			//è¿”å›ä¸€ä¸ª std::pair<iterator, bool>ï¼šiteratorï¼šæŒ‡å‘æ’å…¥å…ƒç´ çš„ä½ç½®ã€‚boolï¼šå¦‚æœæ’å…¥æˆåŠŸ(mapä¸­ä¸å­˜åœ¨)è¿”å› trueï¼Œå¦‚æœé”®å·²å­˜åœ¨åˆ™è¿”å›falseã€‚
+			//if (it != m_mapAck.end()) {//1.å¦‚æœæ‰¾åˆ°äº†æŒ‡å®šçš„é”®ï¼Œåˆ™è¿”å›æŒ‡å‘è¯¥é”®å€¼å¯¹çš„è¿­ä»£å™¨2.å¦‚æœæ²¡æœ‰æ‰¾åˆ°æŒ‡å®šçš„é”®ï¼Œåˆ™è¿”å› map.end()ï¼ˆå³æŒ‡å‘å®¹å™¨æœ«å°¾çš„è¿­ä»£å™¨ï¼‰
 				std::map<HANDLE, bool>::iterator it0 = m_mapAutoClosed.find(head.hEvent);
 				do {
 					int length = recv(m_sock, pBuffer + index, BUFFER_SIZE - index, 0);
@@ -103,12 +103,12 @@ void CClientSocket::threadFunc() {
 					if (length > 0 || (index > 0)) {
 						index += length;
 						size_t size = (size_t)index;
-						CPacket pack((BYTE*)pBuffer, size); //½â°ü
-						if (size > 0) { //µÈ´ıÓ¦´ğ
-							//TODO:Í¨Öª¶ÔÓ¦µÄÊÂ¼ş
+						CPacket pack((BYTE*)pBuffer, size); //è§£åŒ…
+						if (size > 0) { //ç­‰å¾…åº”ç­”
+							//TODO:é€šçŸ¥å¯¹åº”çš„äº‹ä»¶
 							pack.hEvent = head.hEvent;
 							//m_lock.lock();
-							it->second.push_back(pack);//it->secondÊÇ½ÓÊÕ¶ÓÁĞ
+							it->second.push_back(pack);//it->secondæ˜¯æ¥æ”¶é˜Ÿåˆ—
 							//m_lock.unlock();
 							memmove(pBuffer, pBuffer + size, index - size);
 							//memmove(pBuffer, pBuffer + size, BUFFER_SIZE - size);
@@ -121,22 +121,22 @@ void CClientSocket::threadFunc() {
 						}
 					}
 					else if (length <= 0 || index <= 0) {
-						CloseSocket();//µÈµ½·şÎñÆ÷¹Ø±ÕÃüÁîÖ®ºó,ÔÙÍ¨ÖªÊÂÇéÍê³É
+						CloseSocket();//ç­‰åˆ°æœåŠ¡å™¨å…³é—­å‘½ä»¤ä¹‹å,å†é€šçŸ¥äº‹æƒ…å®Œæˆ
 						SetEvent(head.hEvent);
 						if (it0 != m_mapAutoClosed.end()) {
 							TRACE("SetEvent %d %d\r\n", head.sCmd, it0->second);
 
 						}
 						else {
-							TRACE("Òì³£Çé¿ö,Ã»ÓĞ¶ÔÓ¦µÄpair\r\n");
+							TRACE("å¼‚å¸¸æƒ…å†µ,æ²¡æœ‰å¯¹åº”çš„pair\r\n");
 						}
 						break;
 					}
-				} while (it0->second == false || index > 0);// ·Ç×Ô¶¯¹Ø±ÕÔò¼ÌĞø
+				} while (it0->second == false || index > 0);// éè‡ªåŠ¨å…³é—­åˆ™ç»§ç»­
 			//}
 			//if (!m_lstSend.empty()) {
 				m_lock.lock();
-				m_lstSend.pop_front();//·¢ËÍÍê±Ïpop CPacket
+				m_lstSend.pop_front();//å‘é€å®Œæ¯•pop CPacket
 				m_mapAutoClosed.erase(head.hEvent);
 				m_lock.unlock();
 				if (InitSocket() == false)InitSocket();
@@ -144,9 +144,9 @@ void CClientSocket::threadFunc() {
 		}
 		Sleep(1);
 	}
-	CloseSocket();//Ïß³Ì½áÊø
-	TRACE("¿Í»§¶ËSocket¹Ø±Õ\r\n");
-	TRACE("Client·¢°üÏß³Ì½áÊø\r\n");
+	CloseSocket();//çº¿ç¨‹ç»“æŸ
+	TRACE("å®¢æˆ·ç«¯Socketå…³é—­\r\n");
+	TRACE("Clientå‘åŒ…çº¿ç¨‹ç»“æŸ\r\n");
 }
 */
 
@@ -164,14 +164,15 @@ void CClientSocket::threadFunc2() {
 }
 
 CClientSocket::CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_SOCKET), m_bAutoClose(true), m_hThread(INVALID_HANDLE_VALUE) {
+	TRACE("æ„é€ Socket\r\n");
 	if (InitSockEnv() == FALSE) {
-		MessageBox(NULL, _T("ÎŞ·¨³õÊ¼»¯Ì×½Ó×Ö»·¾³,Çë¼ì²éÍøÂçÉèÖÃ"), _T("³õÊ¼»¯´íÎó!"), MB_OK | MB_ICONERROR);
+		MessageBox(NULL, _T("æ— æ³•åˆå§‹åŒ–å¥—æ¥å­—ç¯å¢ƒ,è¯·æ£€æŸ¥ç½‘ç»œè®¾ç½®"), _T("åˆå§‹åŒ–é”™è¯¯!"), MB_OK | MB_ICONERROR);
 		exit(0);
 	}
 	m_eventInvoke = CreateEvent(NULL, TRUE, FALSE, NULL);
 	m_hThread = (HANDLE)_beginthreadex(NULL, 0, &CClientSocket::threadEntry, this, 0, &m_nThreadID);
 	if (WaitForSingleObject(m_eventInvoke, 100) == WAIT_TIMEOUT) {
-		TRACE("ÍøÂçÏûÏ¢´¦ÀíÏß³ÌÆô¶¯Ê§°Ü!\r\n");
+		TRACE("ç½‘ç»œæ¶ˆæ¯å¤„ç†çº¿ç¨‹å¯åŠ¨å¤±è´¥!\r\n");
 	}
 	CloseHandle(m_eventInvoke);
 	m_buffer.resize(BUFFER_SIZE);
@@ -185,8 +186,8 @@ CClientSocket::CClientSocket() : m_nIP(INADDR_ANY), m_nPort(0), m_sock(INVALID_S
 	};
 	for (int i = 0; funcs[i].message != 0; i++) {
 		if (m_mapFunc.insert(std::make_pair(funcs[i].message, funcs[i].func)).second == false) {
-			TRACE("²åÈëÊ§°Ü, ÏûÏ¢Öµ: %d º¯ÊıÖµ:%08X ĞòºÅ:%d\r\n", funcs[i].message, funcs[i], funcs[i].func, i);
-		};
+			TRACE("æ’å…¥å¤±è´¥, æ¶ˆæ¯å€¼: %d å‡½æ•°å€¼:%08X åºå·:%d\r\n", funcs[i].message, funcs[i], funcs[i].func, i);
+		}
 	}
 }
 
@@ -206,20 +207,22 @@ bool CClientSocket::Send(const CPacket& pack) {
 	TRACE("m_sock = %d\r\n", m_sock);
 	if (m_sock == -1) return false;
 	std::string strOut;
-	pack.Data(strOut);//strOutÊÇ´«³ö²ÎÊı
+	pack.Data(strOut);//strOutæ˜¯ä¼ å‡ºå‚æ•°
 	return send(m_sock, strOut.c_str(), strOut.size(), 0) > 0;
 }
 
 void CClientSocket::SendPack(UINT nMsg, WPARAM wParam, LPARAM lParam) {
-	//TODO:¶¨ÒåÒ»¸öÏûÏ¢µÄÊı¾İ½á¹¹(Êı¾İºÍÊı¾İ³¤¶È,Ä£Ê½(¶ÌÁ¬½Ó»¹ÊÇ³¤Á¬½Ó)) »Øµ÷ÏûÏ¢µÄÊı¾İ½á¹¹(HWND MESSAGE)
+	//TODO:å®šä¹‰ä¸€ä¸ªæ¶ˆæ¯çš„æ•°æ®ç»“æ„(æ•°æ®å’Œæ•°æ®é•¿åº¦,æ¨¡å¼(çŸ­è¿æ¥è¿˜æ˜¯é•¿è¿æ¥)) å›è°ƒæ¶ˆæ¯çš„æ•°æ®ç»“æ„(HWND MESSAGE)
 	PACKET_DATA data = *(PACKET_DATA*)wParam;
 	delete (PACKET_DATA*)wParam;
 	HWND hWnd = (HWND)lParam;
+	size_t nTemp = data.strData.size();
+	CPacket current((const BYTE*)data.strData.c_str(), nTemp);
 	if (InitSocket() == true) {
 		int ret = send(m_sock, (char*)data.strData.c_str(), (int)data.strData.size(), 0);
 		if (ret > 0) {
 			size_t index = 0;
-			std::string strBuffer;//ÕâÀïÎªÊ²Ã´²»Ö±½Ó¶¨Òåchar*ÀàĞÍµÄ»º³åÇø
+			std::string strBuffer;//è¿™é‡Œä¸ºä»€ä¹ˆä¸ç›´æ¥å®šä¹‰char*ç±»å‹çš„ç¼“å†²åŒº
 			strBuffer.resize(BUFFER_SIZE);
 			char* pBuffer = (char*)strBuffer.c_str();
 			while (m_sock != INVALID_SOCKET) {
@@ -229,25 +232,30 @@ void CClientSocket::SendPack(UINT nMsg, WPARAM wParam, LPARAM lParam) {
 					size_t nLen = index;
 					CPacket pack((BYTE*)pBuffer, nLen);
 					if (nLen > 0) {
-						TRACE("ack pack %d to hWnd %08X\r\n");
+						TRACE("ack pack cmd=%d to hWnd=%08X index=%d nLen=%d\r\n", pack.sCmd, hWnd, index, nLen);
+						TRACE("%04X\r\n", *(WORD*)(pBuffer + nLen));
 						::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), data.wParam);
-						if (data.nMode & CSM_AUTOCLOSE) {
+						if (data.nMode & CSM_AUTOCLOSE) {//æŒ‰ä½ä¸:ä¸€ä¸ªæ•°A & 1,å¦‚æœAæ˜¯å¥‡æ•°ç»“æœåˆ™ä¸º1,å¦‚æœæ˜¯å¶æ•°åˆ™æ˜¯0(æœ¬è´¨:åªå…³æ³¨Açš„æœ€ä½ä½æ˜¯å¥‡æ•°/å¶æ•°) â€‹ä¸€ä¸ªæ•°ä¸1è¿›è¡ŒæŒ‰ä½ä¸è¿ç®—çš„ç»“æœå°±æ˜¯å–å®ƒçš„æœ€ä½ä½ï¼Œä»è€Œåˆ¤æ–­å…¶å¥‡å¶æ€§
+							//å¦‚æœæ˜¯
 							CloseSocket();
 							return;
 						}
+						index -= nLen;
+						memmove(pBuffer, pBuffer + nLen, index);
+						/*memmove(pBuffer, pBuffer + nLen, index-nLen);
+						index -= nLen;*/
 					}
-					index -= nLen;
-					memmove(pBuffer, pBuffer + index, nLen);
 				}
-				else {//¶Ô·½¹Ø±ÕÁËÌ×½Ó×Ö,»òÕßÍøÂçÉè±¸Òì³£
-					CClientSocket();
-					::SendMessage(hWnd, WM_SEND_PACK_ACK, NULL, 1);
+				else {//len<0å¯¹æ–¹å…³é—­äº†å¥—æ¥å­—,æˆ–è€…ç½‘ç»œè®¾å¤‡å¼‚å¸¸
+					TRACE("Client Receive failed!Length = %d index = %d cmd=%d\r\n", length, index, current.sCmd);
+					CloseSocket();
+					::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(current.sCmd, NULL, 0), 1);
 				}
 			}
 		}
 		else {
 			CloseSocket();
-			//ÍøÂçÖÕÖ¹´¦Àí
+			//ç½‘ç»œç»ˆæ­¢å¤„ç†
 			::SendMessage(hWnd, WM_SEND_PACK_ACK, NULL, -1);
 		}
 	}

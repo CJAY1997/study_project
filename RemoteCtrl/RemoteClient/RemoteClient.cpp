@@ -64,7 +64,8 @@ BOOL CRemoteClientApp::InitInstance()
 	// 例如修改为公司或组织名
 	SetRegistryKey(_T("应用程序向导生成的本地应用程序"));
 	CClientController::getInstance()->InitController();//构造单例类(首次)
-	INT_PTR nResponse = CClientController::getInstance()->Invoke(m_pMainWnd);//********将m_remoteDlg设置为主窗口
+	//********将m_remoteDlg设置为主窗口
+	INT_PTR nResponse = CClientController::getInstance()->Invoke(m_pMainWnd);
 	//m_pMainWnd​ 是 CWinApp（应用程序类）的一个成员变量，用于存储指向应用程序主窗口的指针
 
 	/*CRemoteClientDlg dlg;

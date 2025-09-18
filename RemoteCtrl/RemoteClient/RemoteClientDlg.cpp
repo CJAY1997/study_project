@@ -16,8 +16,7 @@
 
 // 用于应用程序“关于”菜单项的 CAboutDlg 对话框
 
-class CAboutDlg : public CDialogEx
-{
+class CAboutDlg : public CDialogEx {
 public:
 	CAboutDlg();
 
@@ -50,13 +49,11 @@ END_MESSAGE_MAP()
 CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	: CDialogEx(IDD_REMOTECLIENT_DIALOG, pParent)
 	, m_server_address(0)
-	, m_nPort(_T(""))
-{
+	, m_nPort(_T("")) {
 	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
 
-void CRemoteClientDlg::DoDataExchange(CDataExchange* pDX)
-{
+void CRemoteClientDlg::DoDataExchange(CDataExchange* pDX) {
 	CDialogEx::DoDataExchange(pDX);
 	DDX_IPAddress(pDX, IDC_IPADDRESS_SERV, m_server_address);
 	DDX_Text(pDX, IDC_EDIT_PORT, m_nPort);
@@ -85,8 +82,7 @@ END_MESSAGE_MAP()
 
 // CRemoteClientDlg 消息处理程序
 
-BOOL CRemoteClientDlg::OnInitDialog()
-{
+BOOL CRemoteClientDlg::OnInitDialog() {
 	CDialogEx::OnInitDialog();
 
 	// 将“关于...”菜单项添加到系统菜单中。
@@ -96,14 +92,12 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	ASSERT(IDM_ABOUTBOX < 0xF000);
 
 	CMenu* pSysMenu = GetSystemMenu(FALSE);
-	if (pSysMenu != nullptr)
-	{
+	if (pSysMenu != nullptr) {
 		BOOL bNameValid;
 		CString strAboutMenu;
 		bNameValid = strAboutMenu.LoadString(IDS_ABOUTBOX);
 		ASSERT(bNameValid);
-		if (!strAboutMenu.IsEmpty())
-		{
+		if (!strAboutMenu.IsEmpty()) {
 			pSysMenu->AppendMenu(MF_SEPARATOR);
 			pSysMenu->AppendMenu(MF_STRING, IDM_ABOUTBOX, strAboutMenu);
 		}
@@ -128,15 +122,12 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
 
-void CRemoteClientDlg::OnSysCommand(UINT nID, LPARAM lParam)
-{
-	if ((nID & 0xFFF0) == IDM_ABOUTBOX)
-	{
+void CRemoteClientDlg::OnSysCommand(UINT nID, LPARAM lParam) {
+	if ((nID & 0xFFF0) == IDM_ABOUTBOX) {
 		CAboutDlg dlgAbout;
 		dlgAbout.DoModal();
 	}
-	else
-	{
+	else {
 		CDialogEx::OnSysCommand(nID, lParam);
 	}
 }
@@ -145,10 +136,8 @@ void CRemoteClientDlg::OnSysCommand(UINT nID, LPARAM lParam)
 //  来绘制该图标。  对于使用文档/视图模型的 MFC 应用程序，
 //  这将由框架自动完成。
 
-void CRemoteClientDlg::OnPaint()
-{
-	if (IsIconic())
-	{
+void CRemoteClientDlg::OnPaint() {
+	if (IsIconic()) {
 		CPaintDC dc(this); // 用于绘制的设备上下文
 
 		SendMessage(WM_ICONERASEBKGND, reinterpret_cast<WPARAM>(dc.GetSafeHdc()), 0);
@@ -164,16 +153,14 @@ void CRemoteClientDlg::OnPaint()
 		// 绘制图标
 		dc.DrawIcon(x, y, m_hIcon);
 	}
-	else
-	{
+	else {
 		CDialogEx::OnPaint();
 	}
 }
 
 //当用户拖动最小化窗口时系统调用此函数取得光标
 //显示。
-HCURSOR CRemoteClientDlg::OnQueryDragIcon()
-{
+HCURSOR CRemoteClientDlg::OnQueryDragIcon() {
 	return static_cast<HCURSOR>(m_hIcon);
 }
 
@@ -202,20 +189,19 @@ void CRemoteClientDlg::DeleteTreeChildrenItem(HTREEITEM hTree) {
 	} while (hSub != NULL);
 	TRACE("删除了文件树\r\n");
 }
-
-void CRemoteClientDlg::OnBnClickedBtnFileinfo() {//获取盘符信息
-	TRACE("获取盘符信息\r\n");
+//获取盘符信息
+void CRemoteClientDlg::OnBnClickedBtnFileinfo() {
+	TRACE("点击了获取盘符按钮\r\n");
 	std::list<CPacket> lstPackets;
-	bool ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 1, true, NULL, 0);
+	bool ret = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 1);
 	if (ret == false) {
 		AfxMessageBox(_T("命令处理失败!!!"));
 		return;
 	}
-	
 }
-
-void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目录文件信息
-	TRACE("加载/刷新目录文件信息\r\n");
+//点击(盘符/文件夹)加载/刷新目录文件信息
+void CRemoteClientDlg::LoadFileFinfo() {
+	TRACE("点击了加载/刷新目录文件信息按钮\r\n");
 	CPoint ptMouse;//声明一个 CPoint 对象 ptMouse，用于存储鼠标的坐标
 	GetCursorPos(&ptMouse);//用于获取当前鼠标光标的位置,将ptMouse的地址传递给该函数，鼠标的当前坐标将被存储在ptMouse中
 	m_Tree.ScreenToClient(&ptMouse);//将 ptMouse 中的屏幕坐标转换为树控件的坐标
@@ -227,35 +213,12 @@ void CRemoteClientDlg::LoadFileFinfo() {//点击盘符/文件夹加载/刷新目
 	DeleteTreeChildrenItem(hTreeSelected);//每次点击都要删除所有子节点
 	m_List.DeleteAllItems();
 	CString strPath = GetPath(hTreeSelected);
-	std::list<CPacket> lstPackets;
-	int filecounts{};
-	int nCmd = CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(),(WPARAM)hTreeSelected);
-	int Count = lstPackets.size();
-	if (lstPackets.size() > 0) {
-		TRACE("lstPackets.size = %d\r\n",lstPackets.size());
-		auto it = lstPackets.begin();
-		for (; it != lstPackets.end(); it++) {
-			PFILEINFO pInfo = (PFILEINFO)(*it).strData.c_str();
-			if (pInfo->HasNext == FALSE) continue;
-			if (pInfo->IsDirectory) {
-				if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
-					continue;
-				}
-				HTREEITEM hTemp = m_Tree.InsertItem(pInfo->szFileName, hTreeSelected, TVI_LAST);
-				m_Tree.InsertItem("", hTemp, TVI_LAST);
-				filecounts++;
-			}
-			else {
-				m_List.InsertItem(0, pInfo->szFileName);
-				filecounts++;
-			}
-		}
-	}
-	TRACE("Client: 目录%s 收到包[%d]个 实际文件/文件夹数为 = [%d]\r\n", strPath, Count, filecounts);
+	TRACE("hTreeSelected %08X\r\n", hTreeSelected);
+	CClientController::getInstance()->SendCommandPacket(GetSafeHwnd(), 2, false, (BYTE*)(LPCSTR)strPath, strPath.GetLength(), (WPARAM)hTreeSelected);
 }
-
-void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
-	TRACE("刷新文件信息\r\n");
+//刷新文件
+void CRemoteClientDlg::LoadFileCurrent() {
+	TRACE("点击了文件夹,正在刷新文件信息....\r\n");
 	HTREEITEM hTree = m_Tree.GetSelectedItem();
 	CString strPath = GetPath(hTree);
 	m_List.DeleteAllItems();
@@ -274,12 +237,12 @@ void CRemoteClientDlg::LoadFileCurrent() {//刷新文件
 	//CClientController::getInstance()->CloseSocket();
 }
 
-void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键单击
+void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键单击左边树节点
 	*pResult = 0;
 	LoadFileFinfo();
 }
 
-void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键双击
+void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult) {//左键双击左边树节点
 	*pResult = 0;
 	LoadFileFinfo();
 }
@@ -362,8 +325,15 @@ void CRemoteClientDlg::OnEnChangeEditPort() {
 }
 
 LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
-	if (lParam == 0) {
-		if (wParam != NULL) {
+	TRACE("CRemoteClientDlg::OnSendPacketAck开始执行消息应答\r\n");
+	if (lParam == -1 || (lParam == -2)) {
+		TRACE("socket is error %d\r\n", lParam);
+	}
+	else if (lParam == 1) {
+		//对方关闭了套接字
+		TRACE("socket is closed!\r\n");
+	}
+	else if (wParam != NULL) {
 			CPacket head = *(CPacket*)wParam;
 			delete (CPacket*)wParam;
 			switch (head.sCmd) {
@@ -387,13 +357,16 @@ LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
 			case 2://获取文件信息
 			{
 				PFILEINFO pInfo = (PFILEINFO)(head).strData.c_str();
+				TRACE("HasNext[%d], isDirectory[%d], FileName:[%s]\r\n", pInfo->HasNext, pInfo->IsDirectory, pInfo->szFileName);
 				if (pInfo->HasNext == FALSE) break;
 				if (pInfo->IsDirectory) {
 					if (CString(pInfo->szFileName) == "." || CString(pInfo->szFileName) == "..") {
 						break;
 					}
+					TRACE("hselected %08X\r\n", lParam);
 					HTREEITEM hTemp = m_Tree.InsertItem(pInfo->szFileName, (HTREEITEM)lParam, TVI_LAST);
 					m_Tree.InsertItem("", hTemp, TVI_LAST);
+					m_Tree.Expand((HTREEITEM)lParam, TVE_EXPAND);
 				}
 				else {
 					m_List.InsertItem(0, pInfo->szFileName);
@@ -406,6 +379,7 @@ LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
 			case 4:
 			{
 				static LONGLONG length = 0, index = 0;
+				TRACE("length %d index %d\r\n", length, index);
 				if (length == 0) {
 					length = *(long long*)head.strData.c_str();
 					if (length == 0) {
@@ -422,8 +396,15 @@ LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
 				}
 				else {
 					FILE* pFile = (FILE*)lParam;
-					fwrite(head.strData.c_str(), 1, head.strData.size(),  pFile);
+					fwrite(head.strData.c_str(), 1, head.strData.size(), pFile);
 					index += head.strData.size();
+					TRACE("index = %d\r\n");
+					if (index>=length) {
+						fclose(pFile);
+						length = 0;
+						index = 0;
+						CClientController::getInstance()->DownloadEnd();
+					}
 				}
 			}
 			break;
@@ -439,13 +420,5 @@ LRESULT CRemoteClientDlg::OnSendPacketAck(WPARAM wParam, LPARAM lParam) {
 
 			}
 		}
-	}
-	else if (lParam < 0) {
-
-		//TODO:错误处理
-	}
-	else if (lParam > 0) {
-		//对方关闭了套接字
-	}
 	return 0;
 }

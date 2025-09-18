@@ -100,10 +100,10 @@ public:
 	//解包
 	CPacket(const BYTE* pData, size_t& nSize) {//解包 nSize:如果成功，变为实际包长；如果失败，变为 0。
 		size_t i = 0;
-		for (; i < nSize; i++) {
+		for (; i < nSize; i++) {//1.解析包头,逐字节查找
 			if (*(WORD*)(pData + i) == 0xFEFF) {
 				sHead = *(WORD*)(pData + i);
-				i += 2;
+				i += 2;//找到偏移2
 				break;
 			}
 		}
@@ -111,15 +111,16 @@ public:
 			nSize = 0;
 			return;
 		}
-		nLength = *(DWORD*)(pData + i); i += 4;
+		nLength = *(DWORD*)(pData + i); i += 4;//2.接着4字节为长度(cmd+string+sum),然后偏移4
 		if (nLength + i > nSize) {
 			nSize = 0;
 			return;
 		}
-		sCmd = *(WORD*)(pData + i); i += 2;
+		sCmd = *(WORD*)(pData + i); i += 2;//3.解析2字节命令,然后偏移2
 		if (nLength > 4) {
 			strData.resize(nLength - 2 - 2);
 			memcpy(&strData[0], pData + i, nLength - 4);
+			TRACE("解包strData:[%s]\r\n", strData.c_str() + 12);
 			i += nLength - 4;
 		}
 		sSum = *(WORD*)(pData + i); i += 2;
@@ -170,6 +171,7 @@ public:
 		if (m_instance == NULL)
 		{
 			m_instance = new CClientSocket();
+			TRACE("调用单例构造\r\n");
 			TRACE("CClientSocket size is %zu\r\n", sizeof(*m_instance));
 		}
 		return m_instance;
@@ -270,6 +272,7 @@ private:
 	CClientSocket(const CClientSocket& other);
 	CClientSocket& operator=(const CClientSocket& other) {}//赋值运算符
 	~CClientSocket() {
+		TRACE("destory socket\r\n");
 		WSACleanup();
 		m_sock = INVALID_SOCKET;
 		closesocket(m_sock);
@@ -282,7 +285,7 @@ private:
 		return true;
 	}
 	static void releaseInstance() {//为什么不直接delete m_instance
-		TRACE("CClientSocketr releaseInstance() had been called!\r\n");
+		TRACE("CClientSocket releaseInstance() had been called!\r\n");
 		if (m_instance != NULL) {
 			CClientSocket* tmp = m_instance;
 			m_instance = NULL;
@@ -297,6 +300,7 @@ private:
 			CClientSocket::getInstance();
 		}
 		~CHelper() {
+			TRACE("CHelper destory\r\n");
 			CClientSocket::releaseInstance();
 		}
 	};

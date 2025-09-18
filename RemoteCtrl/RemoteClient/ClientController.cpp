@@ -147,7 +147,7 @@ void CClientController::threadDownloadFile() {
 	do {
 		int ret = SendCommandPacket(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_strRemote, m_strRemote.GetLength(),(WPARAM)pFile);
 		long long nLength = *(long long*)pClient->GetPacket().strData.c_str();//先收到文件长度
-		//TRACE("nLength=%d\r\n", nLength);
+		//TRACE("文件长度为nLength=%d\r\n", nLength);
 		if (nLength == 0) {
 			AfxMessageBox(_T("文件长度为零或者无法读取文件,或者文件无法创建"));
 			break;
@@ -170,6 +170,7 @@ void CClientController::threadDownloadFile() {
 	m_statusDlg.ShowWindow(SW_HIDE);
 	m_remoteDlg.EndWaitCursor();
 	m_remoteDlg.MessageBox(_T("文件下载完成!"), _T("完成"));
+	m_remoteDlg.LoadFileFinfo();
 }
 
 void CClientController::StartWatchScreen() {

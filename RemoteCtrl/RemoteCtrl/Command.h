@@ -119,7 +119,7 @@ protected:
 
 	int MakeDirectoryInfo(std::list<CPacket>& lstPacket, CPacket& inPacket) {
 		std::string strPath = inPacket.strData;
-		if (_chdir(strPath.c_str()) != 0) {
+		if (_chdir(strPath.c_str()) != 0) {//切换目录
 			FILEINFO finfo;
 			finfo.HasNext = FALSE;
 			lstPacket.push_back(CPacket(2, (BYTE*)&finfo, sizeof(FILEINFO)));
@@ -161,9 +161,8 @@ protected:
 	//#pragma warning(disable:4996)  /fopen sprintf strcpy strstr 会在Linux下报这个警告
 
 	int DownloadFile(std::list<CPacket>& lstPacket, CPacket& inPacket) {
-		
 		std::string strPath = inPacket.strData;
-		long long data=0;
+		long long data = 0;
 		FILE* pFile = nullptr;
 		errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");
 		//1.使用fopen的话.属性-C/C++预处理器加上_CRT_SECURE宏 2.#pragma warning(disable:4996)
