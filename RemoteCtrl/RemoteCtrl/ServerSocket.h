@@ -154,7 +154,7 @@ private:
 		if (m_instance != NULL) {
 			CServerSocket* tmp = m_instance;
 			m_instance = NULL;
-			delete tmp;
+			delete tmp;//析构需要时间(万一有别的线程访问会有问题),先置空,再析构(防御性编程,减小崩溃几率)
 		}
 	}
 
