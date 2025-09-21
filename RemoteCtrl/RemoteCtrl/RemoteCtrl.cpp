@@ -99,27 +99,32 @@ void ChooseAutoInvoke() {
 }
 
 void ShowError() {
-	LPVOID	lpMessageBuf = NULL;
-	//strerror(errno);//标准C语言库
-	FormatMessageW(
-		FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
-		NULL, GetLastError(),
-		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-		(LPWSTR)&lpMessageBuf, 0, NULL);
-	OutputDebugString(lpMessageBuf);
-	LocalFree(lpMessageBuf);
+	//LPSTR lpMessageBuf = NULL;
+	////strerror(errno);//标准C语言库
+	//FormatMessageA(
+	//	FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
+	//	NULL, GetLastError(),
+	//	MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+	//	(LPSTR)&lpMessageBuf, 0, NULL);
+	//OutputDebugString(lpMessageBuf);
+	//MessageBoxA(NULL, lpMessageBuf, _T("ShowError:发生错误"), MB_ICONERROR);
+	//LocalFree(lpMessageBuf);
+	DWORD dwError = GetLastError();
+	CString errMsg;
+	errMsg.Format(_T("错误代码: %d"), dwError);
+	MessageBox(NULL, errMsg, _T("登录错误"), MB_ICONERROR);
 }
 
 bool IsAdmin() {
 	HANDLE hToken = NULL;
-	if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {//获取token
-		ShowError();
+	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {//获取token
+		//ShowError();
 		return false;
 	}
 	TOKEN_ELEVATION eve;
 	DWORD len = 0;
 	if (GetTokenInformation(hToken, TokenElevation, &eve, sizeof(eve), &len) == FALSE) {//根据token获取info
-		ShowError();
+		//ShowError();
 		return false;
 	}
 	CloseHandle(hToken);
@@ -130,19 +135,75 @@ bool IsAdmin() {
 	return false;
 }
 
-int main() {
-	if (IsAdmin()) {
-		OutputDebugString("current is run as adminstor\r\n");
+CStringW GetExeDir()
+{
+	WCHAR szPath[MAX_PATH] = { 0 };
+	GetModuleFileNameW(NULL, szPath, MAX_PATH); // 获取当前 exe 完整路径
+	CStringW strPath = szPath;
+
+	int pos = strPath.ReverseFind(L'\\');
+	if (pos != -1)
+		strPath = strPath.Left(pos); // 提取目录部分
+
+	return strPath;
+}
+
+void RunAsAdmin() {
+	// TODO:获取管理员权限,使用该权限创建进程
+	HANDLE hToken = NULL;
+	//LOGON32_LOGON_BATCH  LOGON32_LOGON_INTERACTIVE
+	BOOL ret = LogonUser(_T("Administrator"), NULL, _T("1"), LOGON32_LOGON_BATCH, LOGON32_PROVIDER_DEFAULT, &hToken);//需要安全策略里开启管理员账户
+	if (!ret) {
+		MessageBox(NULL, _T("登录错误!"), _T("程序错误"), 0);
+		ShowError();
+		::exit(0);
+	}
+	OutputDebugString(_T("Logon administorator!\r\n"));
+	STARTUPINFOW si = { 0 }; //指定新进程的主窗口外观、标准句柄等。= {0}将其所有成员初始化为零，并将cb成员设置为结构体的大小（这是必需的）。
+	si.cb = sizeof(STARTUPINFOW);
+	PROCESS_INFORMATION pi = { 0 }; //函数成功后会在这里返回新进程及其主线程的句柄和ID。
+	//TCHAR sPath[MAX_PATH];
+	//GetCurrentDirectory(MAX_PATH, sPath); //获取当前进程（即自身）所在的工作目录
+	//CString strCmd = sPath;
+	//strCmd += _T("\\RemoteCtrl.exe"); //构建要启动的程序的完整路径
+	//ret = CreateProcessWithTokenW(hToken, LOGON_WITH_PROFILE, NULL, (LPWSTR)(LPCSTR)strCmd, CREATE_UNICODE_ENVIRONMENT, NULL, NULL, &si, &pi);
+	// 
+	// 获取当前工作目录
+	WCHAR sPath[MAX_PATH] = { 0 };
+	GetCurrentDirectoryW(MAX_PATH, sPath);
+	// 构建要启动的程序完整路径
+	CStringW strCmd = sPath;
+	strCmd += L"\\RemoteCtrl.exe";
+
+	CStringW strFile = GetExeDir();
+	CStringW targetExe;
+	targetExe.Format(L"%s\\RemoteCtrl.exe", strFile.GetString());
+
+	if (GetFileAttributesW(targetExe) == INVALID_FILE_ATTRIBUTES) {
+		MessageBoxW(NULL, targetExe, L"文件不存在", MB_OK);
+		return;
+	}
+
+	ret = CreateProcessWithLogonW(LPCWSTR(L"Administrator"), NULL, LPCWSTR(L"1"), LOGON_WITH_PROFILE, NULL, targetExe.GetBuffer(), CREATE_UNICODE_ENVIRONMENT, NULL, NULL, &si, &pi);
+	CloseHandle(hToken); //无论创建进程是否成功，管理员令牌的使命已经完成，调用 CloseHandle关闭其句柄以释放资源。
+	if (!ret) {
+		MessageBoxW(NULL, targetExe, L"创建进程错误", 0);
+		ShowError();
+		exit(0);
 	}
 	else {
-		OutputDebugString("current is not run as adminstor\r\n");
+		MessageBoxW(NULL, targetExe, L"创建进程成功", 0);
 	}
+	WaitForSingleObject(pi.hProcess, INFINITE);
+	CloseHandle(pi.hProcess);
+	CloseHandle(pi.hThread);
+	exit(0);
+}
+
+int main() {
 	int nRetCode = 0;
-
 	HMODULE hModule = ::GetModuleHandle(nullptr);
-
-	if (hModule != nullptr)
-	{
+	if (hModule != nullptr) {
 		// 初始化 MFC 并在失败时显示错误    
 		if (!AfxWinInit(hModule, nullptr, ::GetCommandLine(), 0))
 		{
@@ -151,8 +212,18 @@ int main() {
 			nRetCode = 1;
 		}
 		else {
+			if (IsAdmin()) {//如果是管理员,直接运行
+				OutputDebugString("current is run as adminstor\r\n");
+				MessageBox(NULL, _T("管理员"), _T("当前用户状态"), 0);
+			}
+			else {//不是就申请管理员权限再运行
+				OutputDebugString("current is not run as adminstor\r\n");
+				MessageBox(NULL, _T("当前是普通用户"), _T("正在申请管理员权限"), 0);
+				RunAsAdmin();
+				return nRetCode;
+			}
+			//ChooseAutoInvoke();
 			CCommand cmd;
-			ChooseAutoInvoke();
 			CServerSocket* pserver = CServerSocket::getInstance();
 			int ret = pserver->Run(&CCommand::RunCommand, &cmd);//?第一个参数类型不对吧,为什么要是静态的
 			switch (ret) {
@@ -164,8 +235,7 @@ int main() {
 			}
 		}
 	}
-	else
-	{
+	else {
 		// TODO: 更改错误代码以符合需要
 		wprintf(L"错误: GetModuleHandle 失败\n");
 		nRetCode = 1;
