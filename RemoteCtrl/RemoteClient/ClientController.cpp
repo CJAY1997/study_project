@@ -42,7 +42,7 @@ unsigned __stdcall CClientController::threadEntry(void* arg) {
 	CClientController* thiz = (CClientController*)arg;
 	TRACE("消息循环线程开始执行.....\r\n");
 	thiz->threadFunc();
-	_endthreadex(0);
+	//_endthreadex(0);
 	return 0;
 }
 

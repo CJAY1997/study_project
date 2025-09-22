@@ -10,6 +10,9 @@
 //#pragma comment(linker, "/subsystem:console /entry:mainCRTStartup")
 //#pragma comment(linker, "/subsystem:console /entry:WinMainCRTStartup")
 // 唯一的应用程序对象
+//#define INVOKE_PATH _T("C:\\Windows\\SusWOW64\\RemoteCtrl.exe")
+#define INVOKE_PATH _T("C:\\Users\\%s\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\RemoteCtrl.exe"
+
 CWinApp theApp;
 using namespace std;
 //开机启动时,程序的权限是随启动用户的
@@ -27,11 +30,17 @@ void WriteRegisterTable(const CString& strPath) {
 	std::string strExe = "\\RemoteCtrl.exe ";
 	GetCurrentDirectoryA(MAX_PATH, sPath);
 	GetSystemDirectoryA(sSys, sizeof(sSys));
+	BOOL ret = CopyFile(sPath, strPath, FALSE);
+	// fopen CFile system(copy) CopyFile OpenFile
+	if (ret == FALSE) {
+		MessageBox(NULL, _T("复制文件夹,是否权限不足?\r\n"), _T("错误"), MB_ICONERROR | MB_TOPMOST);
+		::exit(0);
+	}
 	CString strSubKey = _T("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run");
 	//std::string strCmd = "mklink " + std::string(sSys) + "RemoteCtrl.exe" + std::string(sPath) + strExe;
-	std::string strCmd = "cmd /K mklink " + std::string(sSys) + strExe + std::string(sPath) + strExe;
+	/*std::string strCmd = "cmd /K mklink " + std::string(sSys) + strExe + std::string(sPath) + strExe;
 	int ret = system(strCmd.c_str());
-	TRACE("ret=%d\r\n", ret);
+	TRACE("ret=%d\r\n", ret);*/
 	//2.写注册表
 	HKEY hKey = NULL;
 	ret = RegOpenKeyEx(HKEY_LOCAL_MACHINE, strSubKey, 0, KEY_ALL_ACCESS | KEY_WOW64_64KEY, &hKey);
@@ -50,39 +59,15 @@ void WriteRegisterTable(const CString& strPath) {
 	RegCloseKey(hKey);
 }
 
-/*
-改bug的思路
-0 观察现象
-1 先确定范围
-2 分析错误的可能性
-3 调试或者打印日志,排查错误
-4.处理错误
-5.验证/长时间验证/多次验证/多条件验证
-*/
-void WriteStartUpDir(const CString& strPath) {
-	CString strCmd = GetCommandLine();//返回当前进程的完整命令行字符串的指针,包括启动参数,为了防止有启动参数,所以可以换成GetModuleFileName()
-	strCmd.Replace(_T("\""), _T(""));
-	BOOL ret = CopyFile(strCmd, strPath, FALSE);
-	// fopen CFile system(copy) CopyFile OpenFile
-	if (ret == FALSE) {
-		MessageBox(NULL, _T("复制文件夹,是否权限不足?\r\n"), _T("错误"), MB_ICONERROR | MB_TOPMOST);
-		::exit(0);
-	}
-}
 
-void ChooseAutoInvoke() {
-	TCHAR wcsSystem[MAX_PATH] = _T("");
+bool ChooseAutoInvoke() {
 	//获取用户名
 	TCHAR szUserName[UNLEN + 1]; // 缓冲区
 	DWORD dwSize = UNLEN + 1;    // 缓冲区大小
 	GetUserName(szUserName, &dwSize);
-	// 使用 Format 方法正确构造路径
 	CString strPath;
 	strPath.Format(_T("C:\\Users\\%s\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\RemoteCtrl.exe"),
 		szUserName);
-	if (PathFileExists(strPath)) {
-		return;
-	}
 	CString strInfo = _T("该程序只允许用于合法的涌入!\n");
 	strInfo += _T("继续运行该程序,将使得这台机器处于被监控状态!\n");
 	strInfo += _T("如果你不希望这样，请按“取消”按钮，退出程序。\n");
@@ -90,155 +75,56 @@ void ChooseAutoInvoke() {
 	strInfo += _T("按下“否”按钮，程序只运行一次，不会在系统内留下任何东西！\n");
 	int ret = MessageBox(NULL, strInfo, _T("警告"), MB_YESNOCANCEL | MB_ICONWARNING | MB_TOPMOST);
 	if (ret == IDYES) {
-		//WriteRegisterTable();
-		WriteStartUpDir(strPath);
+		//WriteRegisterTable();//写入注册表
+		CCJAYTool::WriteStartUpDir(strPath);//写入开机启动项
 	}
 	else if (ret == IDCANCEL) {
-		::exit(0);
-	}
-}
-
-void ShowError() {
-	//LPSTR lpMessageBuf = NULL;
-	////strerror(errno);//标准C语言库
-	//FormatMessageA(
-	//	FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
-	//	NULL, GetLastError(),
-	//	MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-	//	(LPSTR)&lpMessageBuf, 0, NULL);
-	//OutputDebugString(lpMessageBuf);
-	//MessageBoxA(NULL, lpMessageBuf, _T("ShowError:发生错误"), MB_ICONERROR);
-	//LocalFree(lpMessageBuf);
-	DWORD dwError = GetLastError();
-	CString errMsg;
-	errMsg.Format(_T("错误代码: %d"), dwError);
-	MessageBox(NULL, errMsg, _T("登录错误"), MB_ICONERROR);
-}
-
-bool IsAdmin() {
-	HANDLE hToken = NULL;
-	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {//获取token
-		//ShowError();
 		return false;
 	}
-	TOKEN_ELEVATION eve;
-	DWORD len = 0;
-	if (GetTokenInformation(hToken, TokenElevation, &eve, sizeof(eve), &len) == FALSE) {//根据token获取info
-		//ShowError();
+	return true;
+}
+
+bool Init() {
+	HMODULE hModule = ::GetModuleHandle(nullptr);
+	if (hModule != nullptr) {
+		wprintf(L"错误: GetModuleHandle 失败\n");
 		return false;
 	}
-	CloseHandle(hToken);
-	if (len == sizeof(eve)) {
-		return eve.TokenIsElevated;//根据token判断结果
+	if (!AfxWinInit(hModule, nullptr, ::GetCommandLine(), 0))
+	{
+		// TODO: 在此处为应用程序的行为编写代码。
+		wprintf(L"错误: MFC 初始化失败\n");
+		return false;
 	}
-	printf("length of tokeninfomation is %d\r\n", len);
-	return false;
-}
-
-CStringW GetExeDir()
-{
-	WCHAR szPath[MAX_PATH] = { 0 };
-	GetModuleFileNameW(NULL, szPath, MAX_PATH); // 获取当前 exe 完整路径
-	CStringW strPath = szPath;
-
-	int pos = strPath.ReverseFind(L'\\');
-	if (pos != -1)
-		strPath = strPath.Left(pos); // 提取目录部分
-
-	return strPath;
-}
-
-void RunAsAdmin() {
-	// TODO:获取管理员权限,使用该权限创建进程
-	HANDLE hToken = NULL;
-	//LOGON32_LOGON_BATCH  LOGON32_LOGON_INTERACTIVE
-	BOOL ret = LogonUser(_T("Administrator"), NULL, _T("1"), LOGON32_LOGON_BATCH, LOGON32_PROVIDER_DEFAULT, &hToken);//需要安全策略里开启管理员账户
-	if (!ret) {
-		MessageBox(NULL, _T("登录错误!"), _T("程序错误"), 0);
-		ShowError();
-		::exit(0);
-	}
-	OutputDebugString(_T("Logon administorator!\r\n"));
-	STARTUPINFOW si = { 0 }; //指定新进程的主窗口外观、标准句柄等。= {0}将其所有成员初始化为零，并将cb成员设置为结构体的大小（这是必需的）。
-	si.cb = sizeof(STARTUPINFOW);
-	PROCESS_INFORMATION pi = { 0 }; //函数成功后会在这里返回新进程及其主线程的句柄和ID。
-	//TCHAR sPath[MAX_PATH];
-	//GetCurrentDirectory(MAX_PATH, sPath); //获取当前进程（即自身）所在的工作目录
-	//CString strCmd = sPath;
-	//strCmd += _T("\\RemoteCtrl.exe"); //构建要启动的程序的完整路径
-	//ret = CreateProcessWithTokenW(hToken, LOGON_WITH_PROFILE, NULL, (LPWSTR)(LPCSTR)strCmd, CREATE_UNICODE_ENVIRONMENT, NULL, NULL, &si, &pi);
-	// 
-	// 获取当前工作目录
-	WCHAR sPath[MAX_PATH] = { 0 };
-	GetCurrentDirectoryW(MAX_PATH, sPath);
-	// 构建要启动的程序完整路径
-	CStringW strCmd = sPath;
-	strCmd += L"\\RemoteCtrl.exe";
-
-	CStringW strFile = GetExeDir();
-	CStringW targetExe;
-	targetExe.Format(L"%s\\RemoteCtrl.exe", strFile.GetString());
-
-	if (GetFileAttributesW(targetExe) == INVALID_FILE_ATTRIBUTES) {
-		MessageBoxW(NULL, targetExe, L"文件不存在", MB_OK);
-		return;
-	}
-
-	ret = CreateProcessWithLogonW(LPCWSTR(L"Administrator"), NULL, LPCWSTR(L"1"), LOGON_WITH_PROFILE, NULL, targetExe.GetBuffer(), CREATE_UNICODE_ENVIRONMENT, NULL, NULL, &si, &pi);
-	CloseHandle(hToken); //无论创建进程是否成功，管理员令牌的使命已经完成，调用 CloseHandle关闭其句柄以释放资源。
-	if (!ret) {
-		MessageBoxW(NULL, targetExe, L"创建进程错误", 0);
-		ShowError();
-		exit(0);
-	}
-	else {
-		MessageBoxW(NULL, targetExe, L"创建进程成功", 0);
-	}
-	WaitForSingleObject(pi.hProcess, INFINITE);
-	CloseHandle(pi.hProcess);
-	CloseHandle(pi.hThread);
-	exit(0);
+	return true;
 }
 
 int main() {
-	int nRetCode = 0;
-	HMODULE hModule = ::GetModuleHandle(nullptr);
-	if (hModule != nullptr) {
-		// 初始化 MFC 并在失败时显示错误    
-		if (!AfxWinInit(hModule, nullptr, ::GetCommandLine(), 0))
-		{
-			// TODO: 在此处为应用程序的行为编写代码。
-			wprintf(L"错误: MFC 初始化失败\n");
-			nRetCode = 1;
+	if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
+		if (!Init()) return 1;
+		OutputDebugString("Current is run as Adminstartor\r\n");
+		//ChooseAutoInvoke();//写入注册表自动启动
+		/*if (!ChooseAutoInvoke()) {
+			::exit(0);
+		}*/
+		CCommand cmd;
+		CServerSocket* pserver = CServerSocket::getInstance();
+		int ret = pserver->Run(&CCommand::RunCommand, &cmd);//?第一个参数类型不对吧,为什么要是静态的
+		switch (ret) {
+		case -1://网络初始化异常
+			MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态"), _T("网络初始化失败!"), MB_OK | MB_ICONERROR);
+			::exit(0);
+			break;
+		case -2:
+			MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
+			break;
 		}
-		else {
-			if (IsAdmin()) {//如果是管理员,直接运行
-				OutputDebugString("current is run as adminstor\r\n");
-				MessageBox(NULL, _T("管理员"), _T("当前用户状态"), 0);
-			}
-			else {//不是就申请管理员权限再运行
-				OutputDebugString("current is not run as adminstor\r\n");
-				MessageBox(NULL, _T("当前是普通用户"), _T("正在申请管理员权限"), 0);
-				RunAsAdmin();
-				return nRetCode;
-			}
-			//ChooseAutoInvoke();
-			CCommand cmd;
-			CServerSocket* pserver = CServerSocket::getInstance();
-			int ret = pserver->Run(&CCommand::RunCommand, &cmd);//?第一个参数类型不对吧,为什么要是静态的
-			switch (ret) {
-			case -1://网络初始化异常
-				break;
-			case -2:
-				MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
-				break;
-			}
+		//exit(0);
+	} else {//不是就申请管理员权限再运行
+		OutputDebugString("current is not run as adminstor\r\n");
+		if (CCJAYTool::RunAsAdmin()==false) {
+			CCJAYTool::ShowError();
 		}
+		return 0;
 	}
-	else {
-		// TODO: 更改错误代码以符合需要
-		wprintf(L"错误: GetModuleHandle 失败\n");
-		nRetCode = 1;
-	}
-	return nRetCode;
 }
