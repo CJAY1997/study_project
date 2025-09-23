@@ -1,6 +1,35 @@
 ﻿#include "pch.h"
 #include "framework.h"
 #include "Command.h"
+#include <conio.h>
+#include <chrono>
+#include <thread>
+
+#define IOCP_LIST_ADD 0;
+#define IOCP_LIST_PUSH 1;
+#define IOCP_LIST_POP 2;
+
+enum {
+	IocpListEmpy,
+	IocpListPush,
+	IocpListPop
+};
+
+typedef struct IocpParam {
+	int nOperator;//操作
+	std::string strData;//数据
+	_beginthread_proc_type cbFunc;//回调函数
+	IocpParam(int op, const std::string& sData, _beginthread_proc_type cb = NULL) {
+		nOperator = op;
+		strData = sData;
+		cbFunc = cb;
+	}
+	IocpParam() {
+		nOperator = -1;
+		strData = "";
+		_beginthread_proc_type cb = NULL;
+	}
+}IOCP_PARAM;
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -59,7 +88,6 @@ void WriteRegisterTable(const CString& strPath) {
 	RegCloseKey(hKey);
 }
 
-
 bool ChooseAutoInvoke() {
 	//获取用户名
 	TCHAR szUserName[UNLEN + 1]; // 缓冲区
@@ -86,7 +114,7 @@ bool ChooseAutoInvoke() {
 
 bool Init() {
 	HMODULE hModule = ::GetModuleHandle(nullptr);
-	if (hModule != nullptr) {
+	if (hModule == nullptr) {
 		wprintf(L"错误: GetModuleHandle 失败\n");
 		return false;
 	}
@@ -99,32 +127,108 @@ bool Init() {
 	return true;
 }
 
-int main() {
-	if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
-		if (!Init()) return 1;
-		OutputDebugString("Current is run as Adminstartor\r\n");
-		//ChooseAutoInvoke();//写入注册表自动启动
-		/*if (!ChooseAutoInvoke()) {
-			::exit(0);
-		}*/
-		CCommand cmd;
-		CServerSocket* pserver = CServerSocket::getInstance();
-		int ret = pserver->Run(&CCommand::RunCommand, &cmd);//?第一个参数类型不对吧,为什么要是静态的
-		switch (ret) {
-		case -1://网络初始化异常
-			MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态"), _T("网络初始化失败!"), MB_OK | MB_ICONERROR);
-			::exit(0);
-			break;
-		case -2:
-			MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
+void threadQueueEntry(HANDLE hIOCP) {
+	std::list<std::string>	lstString;
+	DWORD dwTransferred = 0;
+	ULONG_PTR CompletionKey = 0;
+	LPOVERLAPPED Overlapped = nullptr;
+	while (GetQueuedCompletionStatus(hIOCP, &dwTransferred, &CompletionKey, &Overlapped, INFINITE)) {
+		if ((dwTransferred == 0) || (CompletionKey == NULL)) {
+			printf("thread is prepare to exit\r\n");
 			break;
 		}
-		//exit(0);
-	} else {//不是就申请管理员权限再运行
-		OutputDebugString("current is not run as adminstor\r\n");
-		if (CCJAYTool::RunAsAdmin()==false) {
-			CCJAYTool::ShowError();
+		IOCP_PARAM* pParam = (IOCP_PARAM*)CompletionKey;
+		if (pParam->nOperator == IocpListPush) {
+			lstString.push_back(pParam->strData);
 		}
-		return 0;
+		else if (pParam->nOperator == IocpListPop) {
+			std::string* pStr = NULL;
+			if (lstString.size() > 0) {
+				std::string* pStr = new std::string(lstString.front());
+				lstString.pop_front();
+			}
+			if (pParam->cbFunc) {
+				pParam->cbFunc(pStr);
+			}
+		}
+		delete pParam;
 	}
+	_endthread();
+}
+
+void func(void* arg) {
+	std::string* pstr = (std::string*)arg;
+	if (pstr != NULL) {
+		printf("pop frome list:%s\r\n", pstr->c_str());
+		delete pstr;
+	}
+	else {
+
+	}
+}
+
+int main() {
+	if (!Init()) return 1;
+	MessageBox(NULL, _T("调试用,按确定继续"), _T("提示"), MB_OK);
+	HANDLE hIOCP = INVALID_HANDLE_VALUE;// Input/Output Completion Port
+
+	hIOCP = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);//epoll的区别点1,因为是队列,多线程会导致不安全,所以只能一个线程
+	//最后一个参数NumberOfConcurrentThreads:并发线程数​核心参数。指定系统允许在此端口上同时运行的线程数量。• ​如果为 0​：系统默认为允许与 CPU 数量相等的线程并发运行。这是最常用的设置，以获得最佳性能。• ​如果为 N​：系统将确保最多只有 N 个线程处理完成包。
+	HANDLE thread = (HANDLE)_beginthread(threadQueueEntry, 0, hIOCP);
+
+	ULONGLONG tick = GetTickCount64();
+	auto startTime = std::chrono::high_resolution_clock::now(); // 记录开始时间点
+	//完成端口 把请求和实现 分离了
+	while (_kbhit() != 0) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
+		auto currentTime = std::chrono::high_resolution_clock::now();
+		// 修改2: 使用chrono的duration计算时间差，转换为毫秒
+		auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - startTime).count();
+		/*if (GetTickCount64() - tick > 1000) {
+			PostQueuedCompletionStatus(hIOCP, 0, 0, NULL);
+			tick = GetTickCount64();
+		}*/
+		if (elapsedMs > 1300) {
+			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world"), NULL);
+		}
+		if (elapsedMs > 2000) {
+			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPush, "hello world"), NULL);
+			startTime = currentTime; // 重置开始时间
+		}
+		this_thread::sleep_for(1ms);
+	}
+	if (hIOCP != NULL && hIOCP != INVALID_HANDLE_VALUE) {
+		WaitForSingleObject(hIOCP, INFINITE);
+		CloseHandle(hIOCP);//所有线程结束再关闭才合理
+	}
+	printf("exit done!\r\n");
+	::exit(0);
+
+	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
+	//	if (!Init()) return 1;
+	//	OutputDebugString("Current is run as Adminstartor\r\n");
+	//	//ChooseAutoInvoke();//写入注册表自动启动
+	//	/*if (!ChooseAutoInvoke()) {
+	//		::exit(0);
+	//	}*/
+	//	CCommand cmd;
+	//	CServerSocket* pserver = CServerSocket::getInstance();
+	//	int ret = pserver->Run(&CCommand::RunCommand, &cmd);//?第一个参数类型不对吧,为什么要是静态的
+	//	switch (ret) {
+	//	case -1://网络初始化异常
+	//		MessageBox(NULL, _T("网络初始化异常,未能成功初始化,请检查网络状态"), _T("网络初始化失败!"), MB_OK | MB_ICONERROR);
+	//		::exit(0);
+	//		break;
+	//	case -2:
+	//		MessageBox(NULL, _T("多次无法正常接入用户,结束程序"), _T("接入用户失败!"), MB_OK | MB_ICONERROR);
+	//		break;
+	//	}
+	//	//exit(0);
+	//} else {//不是就申请管理员权限再运行
+	//	OutputDebugString("current is not run as adminstor\r\n");
+	//	if (CCJAYTool::RunAsAdmin()==false) {
+	//		CCJAYTool::ShowError();
+	//		return 0;
+	//	}
+	//	::exit(0);
+	//}
 }
