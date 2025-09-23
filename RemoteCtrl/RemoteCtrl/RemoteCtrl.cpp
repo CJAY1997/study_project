@@ -2,15 +2,13 @@
 #include "framework.h"
 #include "Command.h"
 #include <conio.h>
-#include <chrono>
-#include <thread>
 
-#define IOCP_LIST_ADD 0;
-#define IOCP_LIST_PUSH 1;
-#define IOCP_LIST_POP 2;
+#define IOCP_LIST_ADD 0
+#define IOCP_LIST_PUSH 1
+#define IOCP_LIST_POP 2
 
 enum {
-	IocpListEmpy,
+	IocpListEmpty,
 	IocpListPush,
 	IocpListPop
 };
@@ -27,7 +25,7 @@ typedef struct IocpParam {
 	IocpParam() {
 		nOperator = -1;
 		strData = "";
-		_beginthread_proc_type cb = NULL;
+		cbFunc = NULL;
 	}
 }IOCP_PARAM;
 
@@ -127,11 +125,12 @@ bool Init() {
 	return true;
 }
 
-void threadQueueEntry(HANDLE hIOCP) {
+void threadmain(HANDLE hIOCP) {
 	std::list<std::string>	lstString;
 	DWORD dwTransferred = 0;
 	ULONG_PTR CompletionKey = 0;
 	LPOVERLAPPED Overlapped = nullptr;
+	int count = 0, count0 = 0, total=0;
 	while (GetQueuedCompletionStatus(hIOCP, &dwTransferred, &CompletionKey, &Overlapped, INFINITE)) {
 		if ((dwTransferred == 0) || (CompletionKey == NULL)) {
 			printf("thread is prepare to exit\r\n");
@@ -140,20 +139,34 @@ void threadQueueEntry(HANDLE hIOCP) {
 		IOCP_PARAM* pParam = (IOCP_PARAM*)CompletionKey;
 		if (pParam->nOperator == IocpListPush) {
 			lstString.push_back(pParam->strData);
+			printf("push size = %d %p\r\n", lstString.size(), Overlapped);
+			count0++;
 		}
 		else if (pParam->nOperator == IocpListPop) {
-			std::string* pStr = NULL;
+			printf("%p size = %d\r\n", pParam->cbFunc, lstString.size());
+			std::string* pStr=nullptr;
 			if (lstString.size() > 0) {
-				std::string* pStr = new std::string(lstString.front());
+				pStr = new std::string(lstString.front());
 				lstString.pop_front();
 			}
 			if (pParam->cbFunc) {
 				pParam->cbFunc(pStr);
 			}
+			count++;
+		}
+		else if (pParam->nOperator == IocpListEmpty) {
+			lstString.clear();
 		}
 		delete pParam;
+		printf("total = %d\r\n", ++total);
 	}
-	_endthread();
+	//lstString.clear();
+	printf("thread exit! push count=%d, pop count=%d\r\n", count, count0);
+}
+
+void threadQueueEntry(HANDLE hIOCP) {
+	threadmain(hIOCP);
+	//_endthread();//代码到此为止,会导致本地对象无法调用析构函数,从而是的内存发生泄漏
 }
 
 void func(void* arg) {
@@ -163,45 +176,49 @@ void func(void* arg) {
 		delete pstr;
 	}
 	else {
-
+		printf("list is empty, no data\r\n");
 	}
 }
 
 int main() {
 	if (!Init()) return 1;
-	MessageBox(NULL, _T("调试用,按确定继续"), _T("提示"), MB_OK);
-	HANDLE hIOCP = INVALID_HANDLE_VALUE;// Input/Output Completion Port
 
+	printf("press any key to exit...\r\n");
+	HANDLE hIOCP = INVALID_HANDLE_VALUE;// Input/Output Completion Port
 	hIOCP = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);//epoll的区别点1,因为是队列,多线程会导致不安全,所以只能一个线程
 	//最后一个参数NumberOfConcurrentThreads:并发线程数​核心参数。指定系统允许在此端口上同时运行的线程数量。• ​如果为 0​：系统默认为允许与 CPU 数量相等的线程并发运行。这是最常用的设置，以获得最佳性能。• ​如果为 N​：系统将确保最多只有 N 个线程处理完成包。
+	if (hIOCP == INVALID_HANDLE_VALUE || (hIOCP == NULL)) {
+		printf("CreateIoCompletionPort failed %d\r\n", GetLastError());
+		return 1;
+	}
 	HANDLE thread = (HANDLE)_beginthread(threadQueueEntry, 0, hIOCP);
 
 	ULONGLONG tick = GetTickCount64();
-	auto startTime = std::chrono::high_resolution_clock::now(); // 记录开始时间点
+	ULONGLONG tick0 = GetTickCount64();
+	int count = 0, count0 = 0;
 	//完成端口 把请求和实现 分离了
-	while (_kbhit() != 0) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
-		auto currentTime = std::chrono::high_resolution_clock::now();
-		// 修改2: 使用chrono的duration计算时间差，转换为毫秒
-		auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime - startTime).count();
-		/*if (GetTickCount64() - tick > 1000) {
-			PostQueuedCompletionStatus(hIOCP, 0, 0, NULL);
-			tick = GetTickCount64();
-		}*/
-		if (elapsedMs > 1300) {
-			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world"), NULL);
+	while (_kbhit() == 0) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
+		if (GetTickCount64() - tick0 > 1300) {
+			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world", func), NULL);
+			tick0 = GetTickCount64();
+			count++;
 		}
-		if (elapsedMs > 2000) {
+		if (GetTickCount64() - tick > 2000) {
 			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPush, "hello world"), NULL);
-			startTime = currentTime; // 重置开始时间
+			tick = GetTickCount64();
+			count0++;
 		}
-		this_thread::sleep_for(1ms);
+		Sleep(1);
 	}
-	if (hIOCP != NULL && hIOCP != INVALID_HANDLE_VALUE) {
-		WaitForSingleObject(hIOCP, INFINITE);
-		CloseHandle(hIOCP);//所有线程结束再关闭才合理
+	printf("prepare to exit\r\n");
+	if ((hIOCP != NULL) && hIOCP != (INVALID_HANDLE_VALUE)) {
+		PostQueuedCompletionStatus(hIOCP, 0, (ULONG_PTR)new IOCP_PARAM(IocpListEmpty, ""), NULL);//通知线程退出
+		WaitForSingleObject(thread, INFINITE);
 	}
-	printf("exit done!\r\n");
-	::exit(0);
+	CloseHandle(hIOCP);//所有线程结束再关闭才合理
+	//CloseHandle(thread);//_beginthread 返回线程 ID，不能安全地用 CloseHandle。
+	printf("Exit done! Count=%d Count0=%d\r\n", count, count0);
+	return 0;
 
 	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
 	//	if (!Init()) return 1;
