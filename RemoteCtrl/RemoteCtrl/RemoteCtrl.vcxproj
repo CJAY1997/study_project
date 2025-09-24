@@ -155,6 +155,7 @@
   <ItemGroup>
     <ClInclude Include="CJAYTool.h" />
     <ClInclude Include="Command.h" />
+    <ClInclude Include="CQueue.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="LockInfoDialog.h" />
     <ClInclude Include="Packet.h" />

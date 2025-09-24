@@ -2,6 +2,7 @@
 #include "framework.h"
 #include "Command.h"
 #include <conio.h>
+#include "CQueue.h"
 
 #define IOCP_LIST_ADD 0
 #define IOCP_LIST_PUSH 1
@@ -130,7 +131,7 @@ void threadmain(HANDLE hIOCP) {
 	DWORD dwTransferred = 0;
 	ULONG_PTR CompletionKey = 0;
 	LPOVERLAPPED Overlapped = nullptr;
-	int count = 0, count0 = 0, total=0;
+	int count = 0, count0 = 0, total = 0;
 	while (GetQueuedCompletionStatus(hIOCP, &dwTransferred, &CompletionKey, &Overlapped, INFINITE)) {
 		if ((dwTransferred == 0) || (CompletionKey == NULL)) {
 			printf("thread is prepare to exit\r\n");
@@ -144,7 +145,7 @@ void threadmain(HANDLE hIOCP) {
 		}
 		else if (pParam->nOperator == IocpListPop) {
 			printf("%p size = %d\r\n", pParam->cbFunc, lstString.size());
-			std::string* pStr=nullptr;
+			std::string* pStr = nullptr;
 			if (lstString.size() > 0) {
 				pStr = new std::string(lstString.front());
 				lstString.pop_front();
@@ -184,42 +185,26 @@ int main() {
 	if (!Init()) return 1;
 
 	printf("press any key to exit...\r\n");
-	HANDLE hIOCP = INVALID_HANDLE_VALUE;// Input/Output Completion Port
-	hIOCP = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);//epoll的区别点1,因为是队列,多线程会导致不安全,所以只能一个线程
-	//最后一个参数NumberOfConcurrentThreads:并发线程数​核心参数。指定系统允许在此端口上同时运行的线程数量。• ​如果为 0​：系统默认为允许与 CPU 数量相等的线程并发运行。这是最常用的设置，以获得最佳性能。• ​如果为 N​：系统将确保最多只有 N 个线程处理完成包。
-	if (hIOCP == INVALID_HANDLE_VALUE || (hIOCP == NULL)) {
-		printf("CreateIoCompletionPort failed %d\r\n", GetLastError());
-		return 1;
-	}
-	HANDLE thread = (HANDLE)_beginthread(threadQueueEntry, 0, hIOCP);
-
-	ULONGLONG tick = GetTickCount64();
-	ULONGLONG tick0 = GetTickCount64();
-	int count = 0, count0 = 0;
-	//完成端口 把请求和实现 分离了
+	CQueue<std::string> lstStrings;
+	ULONGLONG tick = GetTickCount64(), tick0 = GetTickCount64();
 	while (_kbhit() == 0) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
 		if (GetTickCount64() - tick0 > 1300) {
-			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world", func), NULL);
+			lstStrings.PushBack("hello world");
 			tick0 = GetTickCount64();
-			count++;
 		}
 		if (GetTickCount64() - tick > 2000) {
-			PostQueuedCompletionStatus(hIOCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPush, "hello world"), NULL);
+			std::string str;
+			lstStrings.PopFront(str);
 			tick = GetTickCount64();
-			count0++;
+			printf("pop from queue: %s\r\n",str.c_str());
 		}
 		Sleep(1);
 	}
-	printf("prepare to exit\r\n");
-	if ((hIOCP != NULL) && hIOCP != (INVALID_HANDLE_VALUE)) {
-		PostQueuedCompletionStatus(hIOCP, 0, (ULONG_PTR)new IOCP_PARAM(IocpListEmpty, ""), NULL);//通知线程退出
-		WaitForSingleObject(thread, INFINITE);
-	}
-	CloseHandle(hIOCP);//所有线程结束再关闭才合理
-	//CloseHandle(thread);//_beginthread 返回线程 ID，不能安全地用 CloseHandle。
-	printf("Exit done! Count=%d Count0=%d\r\n", count, count0);
-	return 0;
+	printf("exit done! size = : %d\r\n", lstStrings.Size());
+	lstStrings.Clear();
+	printf("exit done! size = : %d\r\n", lstStrings.Size());
 
+	return 0;
 	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
 	//	if (!Init()) return 1;
 	//	OutputDebugString("Current is run as Adminstartor\r\n");
