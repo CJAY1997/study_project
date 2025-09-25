@@ -137,8 +137,8 @@ void test() {//性能测试
 	while (GetTickCount64() - total <= 1000) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
 		//if (GetTickCount64() - tick0 > 10) {
 			//std::string str{ "hello world" };
-			lstStrings.PushBack("hello world");
-			tick0 = GetTickCount64();
+		lstStrings.PushBack("hello world");
+		tick0 = GetTickCount64();
 		//}
 		//Sleep(1);
 	}
@@ -147,9 +147,9 @@ void test() {//性能测试
 	total = GetTickCount64();
 	while (GetTickCount64() - total <= 1000) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
 		//if (GetTickCount64() - tick > 20) {
-			std::string str;
-			lstStrings.PopFront(str);
-			tick = GetTickCount64();
+		std::string str;
+		lstStrings.PopFront(str);
+		tick = GetTickCount64();
 		//}
 		//Sleep(1);
 
@@ -168,10 +168,10 @@ void test() {//性能测试
 
 	total = GetTickCount64();
 	while (GetTickCount64() - total <= 1000) {
-		if(!lstData.empty())
-		lstData.pop_front();
+		if (!lstData.empty())
+			lstData.pop_front();
 	}
-	printf("lstData pop done  ! size = %d\r\n", (count - lstData.size())*4);
+	printf("lstData pop done  ! size = %d\r\n", (count - lstData.size()) * 4);
 	printf("End test\r\n\r\n");
 }
 /*
