@@ -1,5 +1,9 @@
 ﻿#pragma once
 
+//#ifdef _DEBUG
+//#include <vld.h>      // 必须放最前面
+//#endif
+
 #include "targetver.h"
 #include <stdio.h>
 #include <tchar.h>
@@ -21,3 +25,5 @@
 #endif // _AFX_NO_AFXCMN_SUPPORT
 
 #include <iostream>
+#include <thread>
+#include <chrono>

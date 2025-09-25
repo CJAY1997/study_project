@@ -51,42 +51,6 @@ using namespace std;
 //链接器清单里使用invoker
 //使用静态库而非动态库
 
-void WriteRegisterTable(const CString& strPath) {
-	//1.创建软连接
-	char sPath[MAX_PATH] = "";
-	char sSys[MAX_PATH] = "";
-	std::string strExe = "\\RemoteCtrl.exe ";
-	GetCurrentDirectoryA(MAX_PATH, sPath);
-	GetSystemDirectoryA(sSys, sizeof(sSys));
-	BOOL ret = CopyFile(sPath, strPath, FALSE);
-	// fopen CFile system(copy) CopyFile OpenFile
-	if (ret == FALSE) {
-		MessageBox(NULL, _T("复制文件夹,是否权限不足?\r\n"), _T("错误"), MB_ICONERROR | MB_TOPMOST);
-		::exit(0);
-	}
-	CString strSubKey = _T("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run");
-	//std::string strCmd = "mklink " + std::string(sSys) + "RemoteCtrl.exe" + std::string(sPath) + strExe;
-	/*std::string strCmd = "cmd /K mklink " + std::string(sSys) + strExe + std::string(sPath) + strExe;
-	int ret = system(strCmd.c_str());
-	TRACE("ret=%d\r\n", ret);*/
-	//2.写注册表
-	HKEY hKey = NULL;
-	ret = RegOpenKeyEx(HKEY_LOCAL_MACHINE, strSubKey, 0, KEY_ALL_ACCESS | KEY_WOW64_64KEY, &hKey);
-	if (ret != ERROR_SUCCESS) {
-		RegCloseKey(hKey);
-		MessageBox(NULL, _T("设置自动开机启动失败!\r\n是否权限不足?"), _T("错误"), MB_ICONERROR | MB_TOPMOST);
-		::exit(0);
-	}
-	//CString strPath = CString(_T("%SystemRoot%\\SysWOW64\\RemoteCtrl.exe"));
-	//ret = RegSetValueEx(hKey, _T("RemoteCtrl"), 0, REG_SZ, (BYTE*)(LPCTSTR)strPath, strPath.GetLength() * sizeof(TCHAR)); //设置添加注册表
-	if (ret != ERROR_SUCCESS) {
-		RegCloseKey(hKey);
-		MessageBox(NULL, _T("设置自动开机启动失败!\r\n是否权限不足?"), _T("错误"), MB_ICONERROR | MB_TOPMOST);
-		::exit(0);
-	}
-	RegCloseKey(hKey);
-}
-
 bool ChooseAutoInvoke() {
 	//获取用户名
 	TCHAR szUserName[UNLEN + 1]; // 缓冲区
@@ -106,21 +70,6 @@ bool ChooseAutoInvoke() {
 		CCJAYTool::WriteStartUpDir(strPath);//写入开机启动项
 	}
 	else if (ret == IDCANCEL) {
-		return false;
-	}
-	return true;
-}
-
-bool Init() {
-	HMODULE hModule = ::GetModuleHandle(nullptr);
-	if (hModule == nullptr) {
-		wprintf(L"错误: GetModuleHandle 失败\n");
-		return false;
-	}
-	if (!AfxWinInit(hModule, nullptr, ::GetCommandLine(), 0))
-	{
-		// TODO: 在此处为应用程序的行为编写代码。
-		wprintf(L"错误: MFC 初始化失败\n");
 		return false;
 	}
 	return true;
@@ -180,29 +129,61 @@ void func(void* arg) {
 		printf("list is empty, no data\r\n");
 	}
 }
-
-int main() {
-	if (!Init()) return 1;
-
-	printf("press any key to exit...\r\n");
+void test() {//性能测试
+	printf("Start test\r\n");
+	//printf("press any key to exit...\r\n");
 	CQueue<std::string> lstStrings;
-	ULONGLONG tick = GetTickCount64(), tick0 = GetTickCount64();
-	while (_kbhit() == 0) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
-		if (GetTickCount64() - tick0 > 1300) {
+	ULONGLONG tick = GetTickCount64(), tick0 = GetTickCount64(), total = GetTickCount64();
+	while (GetTickCount64() - total <= 1000) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
+		//if (GetTickCount64() - tick0 > 10) {
+			//std::string str{ "hello world" };
 			lstStrings.PushBack("hello world");
 			tick0 = GetTickCount64();
-		}
-		if (GetTickCount64() - tick > 2000) {
+		//}
+		//Sleep(1);
+	}
+	size_t count = lstStrings.Size();
+	printf("exiting....! size = %d\r\n", lstStrings.Size());
+	total = GetTickCount64();
+	while (GetTickCount64() - total <= 1000) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
+		//if (GetTickCount64() - tick > 20) {
 			std::string str;
 			lstStrings.PopFront(str);
 			tick = GetTickCount64();
-			printf("pop from queue: %s\r\n",str.c_str());
-		}
-		Sleep(1);
+		//}
+		//Sleep(1);
+
 	}
-	printf("exit done! size = : %d\r\n", lstStrings.Size());
+
+	//std::this_thread::sleep_for(std::chrono::seconds(2));
 	lstStrings.Clear();
-	printf("exit done! size = : %d\r\n", lstStrings.Size());
+	printf("exit done  ! size = %d\r\n", lstStrings.Size());
+	std::list<std::string> lstData;
+	total = GetTickCount64();
+	while (GetTickCount64() - total <= 500) {
+		lstData.push_back("hello world");
+	}
+	count = lstData.size();
+	printf("lstData push done  ! size = %d\r\n", lstData.size());
+
+	total = GetTickCount64();
+	while (GetTickCount64() - total <= 1000) {
+		if(!lstData.empty())
+		lstData.pop_front();
+	}
+	printf("lstData pop done  ! size = %d\r\n", (count - lstData.size())*4);
+	printf("End test\r\n\r\n");
+}
+/*
+1 bug测试/功能测试
+2 关键因素的测试(内存泄露, 运行的稳定性, 条件性)
+3 压力测试(可靠性测试)
+*/
+int main() {
+	if (!CCJAYTool::Init()) return 1;
+	for (int i = 0; i < 10; i++) {
+		test();
+	}
 
 	return 0;
 	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
