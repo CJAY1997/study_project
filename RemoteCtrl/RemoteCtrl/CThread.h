@@ -123,7 +123,7 @@ private:
 					m_worker.store(nullptr);
 				}
 			}
-			else {
+			else { 
 				Sleep(1);
 			}
 		}
