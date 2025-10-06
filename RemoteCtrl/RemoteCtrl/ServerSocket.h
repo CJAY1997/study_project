@@ -1,9 +1,6 @@
 ﻿#pragma once
 #include "pch.h"
-#include "framework.h"
 #include "Packet.h"
-#include <list>
-
 typedef void (*SOCK_CALLBACK)(void*, int, std::list<CPacket>&, CPacket&);
 
 class CServerSocket {
@@ -145,7 +142,7 @@ private:
 	}
 	bool InitSockEnv() {
 		WSADATA data;
-		if (WSAStartup(MAKEWORD(1, 1), &data) != 0) {
+		if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
 			return false;
 		}
 		return true;

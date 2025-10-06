@@ -1,6 +1,5 @@
 ﻿#pragma once
 #include "pch.h"
-#include <atomic>
 
 template <class T>
 class CQueue

@@ -1,8 +1,6 @@
 ﻿#include "pch.h"
-#include "framework.h"
-#include "Command.h"
-#include <conio.h>
-#include "CQueue.h"
+#include "CJAYTool.h"
+#include "CServer.h"
 
 #define IOCP_LIST_ADD 0
 #define IOCP_LIST_PUSH 1
@@ -75,117 +73,12 @@ bool ChooseAutoInvoke() {
 	return true;
 }
 
-void threadmain(HANDLE hIOCP) {
-	std::list<std::string>	lstString;
-	DWORD dwTransferred = 0;
-	ULONG_PTR CompletionKey = 0;
-	LPOVERLAPPED Overlapped = nullptr;
-	int count = 0, count0 = 0, total = 0;
-	while (GetQueuedCompletionStatus(hIOCP, &dwTransferred, &CompletionKey, &Overlapped, INFINITE)) {
-		if ((dwTransferred == 0) || (CompletionKey == NULL)) {
-			printf("thread is prepare to exit\r\n");
-			break;
-		}
-		IOCP_PARAM* pParam = (IOCP_PARAM*)CompletionKey;
-		if (pParam->nOperator == IocpListPush) {
-			lstString.push_back(pParam->strData);
-			printf("push size = %d %p\r\n", lstString.size(), Overlapped);
-			count0++;
-		}
-		else if (pParam->nOperator == IocpListPop) {
-			printf("%p size = %d\r\n", pParam->cbFunc, lstString.size());
-			std::string* pStr = nullptr;
-			if (lstString.size() > 0) {
-				pStr = new std::string(lstString.front());
-				lstString.pop_front();
-			}
-			if (pParam->cbFunc) {
-				pParam->cbFunc(pStr);
-			}
-			count++;
-		}
-		else if (pParam->nOperator == IocpListEmpty) {
-			lstString.clear();
-		}
-		delete pParam;
-		printf("total = %d\r\n", ++total);
-	}
-	//lstString.clear();
-	printf("thread exit! push count=%d, pop count=%d\r\n", count, count0);
-}
+void iocp();
 
-void threadQueueEntry(HANDLE hIOCP) {
-	threadmain(hIOCP);
-	//_endthread();//代码到此为止,会导致本地对象无法调用析构函数,从而是的内存发生泄漏
-}
-
-void func(void* arg) {
-	std::string* pstr = (std::string*)arg;
-	if (pstr != NULL) {
-		printf("pop frome list:%s\r\n", pstr->c_str());
-		delete pstr;
-	}
-	else {
-		printf("list is empty, no data\r\n");
-	}
-}
-void test() {//性能测试
-	printf("Start test\r\n");
-	//printf("press any key to exit...\r\n");
-	CQueue<std::string> lstStrings;
-	ULONGLONG tick = GetTickCount64(), tick0 = GetTickCount64(), total = GetTickCount64();
-	while (GetTickCount64() - total <= 1000) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
-		//if (GetTickCount64() - tick0 > 10) {
-			//std::string str{ "hello world" };
-		lstStrings.PushBack("hello world");
-		tick0 = GetTickCount64();
-		//}
-		//Sleep(1);
-	}
-	size_t count = lstStrings.Size();
-	printf("exiting....! size = %d\r\n", lstStrings.Size());
-	total = GetTickCount64();
-	while (GetTickCount64() - total <= 1000) {//_kbhit()是一个用于检查控制台是否有键盘输入的函数
-		//if (GetTickCount64() - tick > 20) {
-		std::string str;
-		lstStrings.PopFront(str);
-		tick = GetTickCount64();
-		//}
-		//Sleep(1);
-
-	}
-
-	//std::this_thread::sleep_for(std::chrono::seconds(2));
-	lstStrings.Clear();
-	printf("exit done  ! size = %d\r\n", lstStrings.Size());
-	std::list<std::string> lstData;
-	total = GetTickCount64();
-	while (GetTickCount64() - total <= 500) {
-		lstData.push_back("hello world");
-	}
-	count = lstData.size();
-	printf("lstData push done  ! size = %d\r\n", lstData.size());
-
-	total = GetTickCount64();
-	while (GetTickCount64() - total <= 1000) {
-		if (!lstData.empty())
-			lstData.pop_front();
-	}
-	printf("lstData pop done  ! size = %d\r\n", (count - lstData.size()) * 4);
-	printf("End test\r\n\r\n");
-}
-/*
-1 bug测试/功能测试
-2 关键因素的测试(内存泄露, 运行的稳定性, 条件性)
-3 压力测试(可靠性测试)
-*/
 int main() {
 	if (!CCJAYTool::Init()) return 1;
-	for (int i = 0; i < 10; i++) {
-		test();
-	}
 
-	return 0;
+	iocp();
 	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
 	//	if (!Init()) return 1;
 	//	OutputDebugString("Current is run as Adminstartor\r\n");
@@ -214,4 +107,22 @@ int main() {
 	//	}
 	//	::exit(0);
 	//}
+	return 0;
+}
+
+//class COverlapped {
+//public:
+//	OVERLAPPED m_overlapped;
+//	DWORD m_operator;
+//	char m_buffer[4096];
+//	COverlapped(DWORD op) {
+//		m_operator = op;
+//		memset(&m_overlapped, 0, sizeof(OVERLAPPED));
+//		memset(&m_buffer, 0, sizeof(OVERLAPPED));
+//	}
+//};
+void iocp() {
+	CServer server;
+	server.StartServer();
+	getchar();
 }

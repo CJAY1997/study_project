@@ -1,11 +1,11 @@
 #pragma once
 #include "pch.h"
 #include "framework.h"
-#pragma pack(push) // 保存对齐状态
-#pragma pack(1) //强制1字节对齐（无填充)
 //#define BUFFER_SIZE 4096
 constexpr int BUFFER_SIZE = 2048000;
 
+#pragma pack(push) // 保存对齐状态
+#pragma pack(1) //强制1字节对齐（无填充)
 class CPacket {
 public:
 	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
@@ -17,10 +17,10 @@ public:
 		strData = pack.strData;
 		sSum = pack.sSum;
 	}
-	//打包
+	// 打包
 	CPacket(WORD nCmd, const BYTE* pData, size_t nSize) {
 		sHead = 0xFEFF;
-		nLength = nSize + 4; // 
+		nLength = nSize + 4; //
 		sCmd = nCmd;
 		if (nSize > 0) {
 			strData.resize(nSize);
@@ -83,7 +83,7 @@ public:
 		return*this;
 	}
 
-	int Size() {return nLength + 6;}//包数据的大小
+	int Size() { return nLength + 6; }//包数据的大小
 
 	const char* Data() {
 		strOut.resize(nLength + 6);
@@ -97,9 +97,7 @@ public:
 		*(WORD*)pData = sSum;
 		return strOut.c_str();
 	}
-
 	~CPacket() {}
-
 public:
 	WORD sHead;//固定位0xFEFF   2
 	DWORD nLength;//包长度(从控制命令开始,到和校验结束)   4 + nLength
@@ -133,5 +131,4 @@ typedef struct file_info {
 	BOOL IsDirectory;//是否为目录 0 否 1 是
 	BOOL HasNext;//是否还有后续 0 没有 1有
 	char szFileName[256];//文件名
-
 }FILEINFO, * PFILEINFO;
