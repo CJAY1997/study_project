@@ -22,7 +22,7 @@ AcceptOverlapped<op> ::AcceptOverlapped(){
 template<COperator op>
 int AcceptOverlapped<op>::AcceptWorker() {
 	INT localLen = 0, remoteLen = 0;
-	if (*(LPDWORD)*m_client.get() > 0) {
+	if (*(LPDWORD)*m_client > 0) {
 		sockaddr_in* pLocal = m_client->GetLocalAddr();
 		sockaddr_in* pRemote = m_client->GetRemoteAddr();
 		GetAcceptExSockaddrs(static_cast<PVOID>(*m_client), 0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16,
@@ -74,12 +74,13 @@ inline RecvOverlapped<op>::RecvOverlapped() {
 }
 
 //CClient构造函数
-CClient::CClient() : m_isbusy(false), m_flags{ 0 }, 
+CClient::CClient() :m_isbusy(false), m_flags{ 0 },
 					m_accept(new ACCEPTOVERLAPPED()),
 					m_recv(new RECVOVERLAPPED()),
 					m_send(new SENDOVERLAPPED()),
 					m_sock(WSASocketW(PF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED)),
-					m_received(0), m_localaddr{}, m_remoteaddr{}
+					m_received(0), m_localaddr{}, m_remoteaddr{},
+					m_vecsend(this, (SENDCALLBACK)&CClient::SendData)
 {
 	//m_sock = WSASocket(PF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED);
 	m_buffer.resize(1024);
@@ -87,7 +88,7 @@ CClient::CClient() : m_isbusy(false), m_flags{ 0 },
 	//memset(&m_remoteaddr, 0, sizeof(m_remoteaddr));
 }
 
-void CClient::SetOverlapped(std::shared_ptr<CClient>ptr) {
+void CClient::SetOverlapped(CClient* ptr) {
 	m_accept->m_client = ptr;
 	m_recv->m_client = ptr;
 	m_send->m_client = ptr;
@@ -103,6 +104,55 @@ LPWSABUF CClient::RecvWSABuffer() {
 
 LPWSABUF CClient::SendWSABuffer() {
 	return &m_send->m_wsabuffer;
+}
+
+int CClient::Recv() {
+	int ret = recv(m_sock, m_buffer.data() + m_used, m_buffer.size() - m_used, 0);
+	if (ret <= 0) return -1;
+	m_used += (size_t)ret;
+	//TODO:解析数据
+	return 0;
+}
+
+//插入到队列,并不是由这个函数发送
+int CClient::Send(void* buffer, size_t nSize) {
+	std::vector<char> Data(nSize);
+	memcpy(Data.data(), buffer, nSize);
+	if (m_vecsend.PushBack(Data)) {
+		return 0;
+	}
+	return -1;
+}
+
+int CClient::SendData(std::vector<char>& data)
+{
+	if (m_vecsend.Size() > 0) {
+		int ret = WSASend(m_sock, SendWSABuffer(), 1, &m_received, m_flags, &m_send->m_overlapped, NULL);
+		if (ret != 0 && (WSAGetLastError() != WSA_IO_PENDING)) {
+			CCJAYTool::ShowError();
+			return ret;
+		}
+	}
+	return 0;
+}
+
+CServer::~CServer()
+{
+	if (m_sock != INVALID_SOCKET)
+	{
+		closesocket(m_sock);
+	}
+	auto it = m_client.begin();
+	for (; it != m_client.end(); it++) {
+		it->second.reset();//应该也不要需要
+	}
+	m_client.clear();//应该不需要手动删除,std::map在析构时会自动调用其包含的所有元素的析构函数，包括智能指针。你通常不需要手动调用 .clear()来避免内存泄漏。​
+	if (m_hIOCP != INVALID_HANDLE_VALUE)
+	{
+		CloseHandle(m_hIOCP);
+		m_hIOCP = NULL;
+	}
+	m_pool.Stop();
 }
 
 bool CServer::StartServer() {

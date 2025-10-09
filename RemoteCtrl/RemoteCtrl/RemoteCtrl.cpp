@@ -73,7 +73,11 @@ bool ChooseAutoInvoke() {
 	return true;
 }
 
-void iocp();
+void iocp() {
+	CServer server;
+	server.StartServer();
+	getchar();
+}
 
 int main() {
 	if (!CCJAYTool::Init()) return 1;
@@ -121,8 +125,3 @@ int main() {
 //		memset(&m_buffer, 0, sizeof(OVERLAPPED));
 //	}
 //};
-void iocp() {
-	CServer server;
-	server.StartServer();
-	getchar();
-}

@@ -1,8 +1,8 @@
 ﻿#pragma once
 
-//#ifdef _DEBUG
-//#include <vld.h>      // 必须放最前面
-//#endif
+#ifdef _DEBUG
+#include <vld.h>      // 必须放最前面
+#endif
 
 #include "targetver.h"
 #include <stdio.h>

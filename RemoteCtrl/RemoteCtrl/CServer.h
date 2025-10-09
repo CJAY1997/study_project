@@ -21,9 +21,11 @@ public:
 	std::vector<char> m_buffer;//缓冲区
 	ThreadWorker m_worker;//处理函数
 	CServer* m_server;//服务器对象
-	PCLIENT m_client;//对应的客户端
+	CClient* m_client;//对应的客户端
 	WSABUF m_wsabuffer;
-	virtual ~COverlapped() = default;
+	virtual ~COverlapped() {
+		m_buffer.clear();
+	}
 };
 
 template<COperator op> class AcceptOverlapped;
@@ -35,7 +37,7 @@ typedef SendOverlapped<CSend> SENDOVERLAPPED;
 template<COperator op>class ErrorOverlapped;
 typedef ErrorOverlapped<CError> ERROROVERLAPPED;
 
-class CClient {
+class CClient :public ThreadFuncBase {
 public:
 	CClient();
 	~CClient() {
@@ -43,13 +45,13 @@ public:
 			closesocket(m_sock);
 			m_sock = INVALID_SOCKET;
 		}
-		/*m_recv.reset();
-		m_send.reset();*/
-		m_accept.reset();
+		m_accept.reset();//m_overlapped
+		m_recv.reset();
+		m_send.reset();
 		m_buffer.clear();
 	}
 
-	void SetOverlapped(std::shared_ptr<CClient> ptr);
+	void SetOverlapped(CClient* ptr);
 
 	operator SOCKET() {//CClient转换成SOCKET
 		return m_sock;
@@ -68,13 +70,9 @@ public:
 	size_t GetBufferSize() const { return m_buffer.size(); }
 	sockaddr_in* GetLocalAddr() { return &m_localaddr; }
 	sockaddr_in* GetRemoteAddr() { return &m_remoteaddr; }
-	int Recv() {
-		int ret = recv(m_sock, m_buffer.data() + m_used, m_buffer.size() - m_used, 0);
-		if (ret <= 0) return -1;
-		m_used += (size_t)ret;
-		//TODO:解析数据
-		return 0;
-	}
+	int Recv();
+	int Send(void* buffer, size_t nSize);//只负责投递到一个队列中
+	int SendData(std::vector<char>& data);
 private:
 	SOCKET m_sock;
 	DWORD m_received;
@@ -87,6 +85,7 @@ private:
 	sockaddr_in m_localaddr;
 	sockaddr_in m_remoteaddr;
 	bool m_isbusy;
+	CSendQueue<std::vector<char>> m_vecsend;//发送数据队列
 };
 
 template<COperator op>
@@ -94,8 +93,6 @@ class AcceptOverlapped : public COverlapped, ThreadFuncBase {
 public:
 	AcceptOverlapped();
 	int AcceptWorker();
-	//PCLIENT m_client;//CClient类型的智能指针
-	//std::weak_ptr<CClient> m_client;
 };
 
 template<COperator op>
@@ -140,14 +137,14 @@ public:
 		InetPtonA(AF_INET, ip.c_str(), &m_addr.sin_addr);//新版本
 		m_addr.sin_port = htons(port);
 	}
-	~CServer() {}
+	~CServer();
 
 	bool StartServer();
 
 	bool NewAccept() {
 		PCLIENT pClient = std::make_shared<CClient>();
-		pClient->SetOverlapped(pClient);
-		m_client.emplace(std::make_pair(*pClient, pClient));
+		pClient->SetOverlapped(pClient.get());
+		m_client.emplace(std::make_pair((SOCKET)*pClient, pClient));
 		if (!AcceptEx(m_sock,        // 监听套接字
 			*pClient,      // 接受连接的空套接字 (利用了 operator SOCKET())
 			*pClient,      // 输出缓冲区 (利用了 operator PVOID())
