@@ -83,7 +83,11 @@ public:
 				return false;
 			}
 		}
-		ret = WaitForSingleObject(hEvent, INFINITE) == WAIT_OBJECT_0;
+
+		if (hEvent != NULL && hEvent != INVALID_HANDLE_VALUE)
+		{
+			ret = WaitForSingleObject(hEvent, INFINITE) == WAIT_OBJECT_0;
+		}
 		if (ret) {
 			data = Param.Data;
 		}
@@ -220,10 +224,11 @@ public:
 		}*/
 		m_base = nullptr;
 		m_callback = NULL;//应该不需要
-		m_thread.Stop();
+		m_thread.StopThread();
 	}
 protected:
 	virtual bool PopFront(T& data) { return false; }
+	//投递至IOCP句柄
 	bool PopFront() {
 		typename CQueue<T>::IocpParam* Param = new typename CQueue<T>::IocpParam(CQueue<T>::CPop, T());
 		if (CQueue<T>::m_isDestructing) {

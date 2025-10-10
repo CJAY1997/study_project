@@ -65,7 +65,9 @@ public:
 		return &m_received;
 	}
 	LPWSABUF RecvWSABuffer();
+	LPWSAOVERLAPPED RecvOverlapped();
 	LPWSABUF SendWSABuffer();
+	LPWSAOVERLAPPED SendOverlapped();
 	DWORD& flags() { return m_flags; }
 	size_t GetBufferSize() const { return m_buffer.size(); }
 	sockaddr_in* GetLocalAddr() { return &m_localaddr; }
@@ -119,7 +121,7 @@ public:
 template<COperator op>
 class ErrorOverlapped : public COverlapped, ThreadFuncBase {
 public:
-	ErrorOverlapped() :m_operator(CError), m_worker(this, &ErrorOverlapped::ErrorWorker) {
+	ErrorOverlapped() : m_operator(CError), m_worker(this, &ErrorOverlapped::ErrorWorker) {
 		memset(&m_overlapped, 0, sizeof(OVERLAPPED));
 		m_buffer.resize(1024);
 	}
@@ -136,43 +138,21 @@ public:
 		//addr.sin_addr.s_addr = inet_addr(ip.c_str());//老版本可能warning
 		InetPtonA(AF_INET, ip.c_str(), &m_addr.sin_addr);//新版本
 		m_addr.sin_port = htons(port);
+		
 	}
 	~CServer();
 
 	bool StartServer();
-
-	bool NewAccept() {
-		PCLIENT pClient = std::make_shared<CClient>();
-		pClient->SetOverlapped(pClient.get());
-		m_client.emplace(std::make_pair((SOCKET)*pClient, pClient));
-		if (!AcceptEx(m_sock,        // 监听套接字
-			*pClient,      // 接受连接的空套接字 (利用了 operator SOCKET())
-			*pClient,      // 输出缓冲区 (利用了 operator PVOID())
-			0,             // 不希望预先接收数据
-			sizeof(sockaddr_in) + 16,// 本地地址缓冲区大小 (正确),满足内部对齐要求​,微软官方规定的、必须遵守的调用约定
-			sizeof(sockaddr) + 16,// 远程地址缓冲区大小 (正确)
-			*pClient, //接收字节数输出(利用了 operator LPDWORD())
-			*pClient)//重叠结构(利用了operator LPOVERLAPPED())
-			)
-		{
-			closesocket(m_sock);
-			m_sock = INVALID_SOCKET;
-			m_hIOCP = INVALID_HANDLE_VALUE;
-			return false;
-		}
-		return true;
-	}
+	bool NewAccept();
+	void BindNewSocket(SOCKET sock);
 private:
-	void CreateSocket() {
-		m_sock = WSASocketW(PF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED);//WSA_FLAG_OVERLAPPED:指定套接字支持重叠I/O操作
-		int opt = 1;//SOL_SOCKET:选项所在的层级(SOL_SOCKET 表示套接字层)/SO_REUSEADDR选项名字，表示 允许端口复用（reuse address）opt=1 表示启用该功能
-		setsockopt(m_sock, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
-	}
-
+	void CreateSocket();
 	int threadIocp();
+
 	CThreadPool m_pool;
 	HANDLE m_hIOCP;
 	SOCKET m_sock;
 	sockaddr_in m_addr;
 	std::map<SOCKET, std::shared_ptr<CClient> > m_client;
+	static const char* COperatorNames[5];
 };

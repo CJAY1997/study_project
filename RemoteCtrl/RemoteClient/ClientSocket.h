@@ -272,10 +272,10 @@ private:
 	CClientSocket(const CClientSocket& other);
 	CClientSocket& operator=(const CClientSocket& other) {}//¸³ÖµÔËËã·û
 	~CClientSocket() {
-		TRACE("destory socket\r\n");
+		TRACE("destory client socket\r\n");
 		WSACleanup();
-		m_sock = INVALID_SOCKET;
 		closesocket(m_sock);
+		m_sock = INVALID_SOCKET;
 	}
 	bool InitSockEnv() {
 		WSADATA data;

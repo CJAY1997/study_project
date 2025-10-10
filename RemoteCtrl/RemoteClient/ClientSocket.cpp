@@ -72,7 +72,7 @@ unsigned CClientSocket::threadEntry(void* arg) {
 	TRACE("ClientSocket发包线程开启,线程id为[%d]\r\n", GetCurrentThreadId());
 	CClientSocket* thiz = (CClientSocket*)arg;
 	thiz->threadFunc2();
-	_endthreadex(0);//__beginthread不加更好,可能会双重释放,__beginthreadex需要加
+	//_endthreadex(0);//__beginthread不加更好,可能会双重释放,__beginthreadex需要加
 	return 0;
 }
 /*

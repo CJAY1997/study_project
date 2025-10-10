@@ -113,10 +113,8 @@ void CRemoteClientDlg::InitUIData() {
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 	// TODO: 在此添加额外的初始化代码
 	UpdateData();//控件的数据 → 拷贝到 类成员变量
-	//m_server_address = 0x7F000001;//127.0.0.1
-	m_server_address = 0xC0A8021E;//192.168.2.30
-	//m_server_address = 0xC0A8026A; // 192.168.2.106
-	//m_server_address = 0xC0A802D4; // 192.168.2.212
+	m_server_address = 0x7F000001;//127.0.0.1
+	//m_server_address = 0xC0A8021E;//192.168.2.30
 	m_nPort = _T("9527");
 	CClientController* pController = CClientController::getInstance();
 	pController->UpdateAddress(m_server_address, atoi((LPCTSTR)m_nPort));

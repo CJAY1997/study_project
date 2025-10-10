@@ -9,7 +9,7 @@ class ThreadWorker {
 public:
 	ThreadWorker() :thiz(nullptr), func(nullptr) {}
 
-	ThreadWorker(ThreadFuncBase* obj, FUNCTYPE f) :thiz(obj), func(f) {}
+	ThreadWorker(void* obj, FUNCTYPE f) :thiz((ThreadFuncBase*)obj), func(f) {}
 
 	ThreadWorker(const ThreadWorker& other) {
 		thiz = other.thiz;
@@ -31,7 +31,7 @@ public:
 		return -1;
 	}
 
-	bool IsValid() const{
+	bool IsValid() const {
 		return (thiz != nullptr) && (func != nullptr);
 	}
 private:
@@ -45,7 +45,7 @@ public:
 	}
 
 	virtual ~CThread() {
-		Stop();
+		StopThread();
 		if (m_worker.load() != nullptr) {
 			delete m_worker.load();
 			m_worker.store(nullptr);
@@ -74,12 +74,12 @@ public:
 	//	return exitCode == STILL_ACTIVE;
 	//}
 	bool IsValid() const {//返回true表示有效 返回false表示线程异常或者已经终止
-		if (m_hThread == NULL || m_hThread == INVALID_HANDLE_VALUE) 
+		if (m_hThread == NULL || m_hThread == INVALID_HANDLE_VALUE)
 			return false;
 		return WaitForSingleObject(m_hThread, 0) == WAIT_TIMEOUT;//1 如果线程句柄不存在,返回false,如果等待超时,说明线程还在运行,
 	}
 
-	bool Stop() {
+	bool StopThread() {
 		if (m_bStatus == false) return true;
 		m_bStatus = false;
 		DWORD ret = WaitForSingleObject(m_hThread, 1000);
@@ -106,6 +106,7 @@ public:
 		TRACE("new pWorker = %08X m_worker = %08X\r\n", pWorker, m_worker.load());
 		m_worker.store(new ::ThreadWorker(worker));*/
 		::ThreadWorker* oldWorker = m_worker.load();
+		TRACE("old m_worker = %08X\r\n", oldWorker);
 		if (oldWorker != nullptr) {
 			delete oldWorker;
 			m_worker.store(nullptr);
@@ -159,15 +160,17 @@ private:
 					int ret = worker();
 					if (ret != 0) {
 						CString str;
-						str.Format(_T("Thread Found warning code %d\r\n"), ret);
+						str.Format(_T("ThreadWorker 仿函数 ret = %d\r\n"), ret);
 						TRACE("%s", str);
 					}
 					if (ret < 0) {
+						::ThreadWorker* pWorker = m_worker.load();
+						delete pWorker;
 						m_worker.store(nullptr);
 					}
 				}
 			}
-			else { 
+			else {
 				Sleep(1);
 			}
 		}
@@ -197,8 +200,8 @@ public:
 		}
 	}
 	CThreadPool() {}
-	~CThreadPool(){
-		Stop();
+	~CThreadPool() {
+		StopThreadPool();
 		for (size_t i = 0; i < m_threads.size(); ++i) {
 			delete m_threads[i];
 			//m_threads[i] = nullptr;//不要加
@@ -216,15 +219,15 @@ public:
 		}
 		if (!ret) {//如果启动失败,关闭其他所有线程
 			for (size_t i = 0; i < m_threads.size(); i++) {
-				m_threads[i]->Stop();
+				m_threads[i]->StopThread();
 			}
 		}
 		return ret;
 	}
 
-	void Stop() {
+	void StopThreadPool() {
 		for (size_t i = 0; i < m_threads.size(); i++) {
-			m_threads[i]->Stop();
+			m_threads[i]->StopThread();
 		}
 	}
 
