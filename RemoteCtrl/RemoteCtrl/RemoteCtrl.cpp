@@ -79,10 +79,53 @@ void iocp() {
 	getchar();
 }
 
-int main() {
+void udp_server() {
+	printf("%s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
+	getchar();
+}
+
+void udp_client(bool ishost = true) {
+	if(ishost)
+		printf("%s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
+	else
+		printf("%s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
+}
+//int wmain(int argc, TCHAR* argv[]);
+//int _tmain(int argc, TCHAR* argv[]);//字符集自动切换
+int main(int argc, char* argv[]) {
 	if (!CCJAYTool::Init()) return 1;
 
-	iocp();
+	if (argc == 1) {
+		char wstrDir[MAX_PATH]{};
+		GetCurrentDirectory(MAX_PATH, wstrDir);
+		STARTUPINFO si{};
+		PROCESS_INFORMATION pi{};
+		string strCmd = argv[0];
+		strCmd += " 1";
+		BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, wstrDir, &si, &pi);
+		if (bRet) {
+			CloseHandle(pi.hThread);
+			CloseHandle(pi.hProcess);
+			TRACE("进程ID:%d\r\n", pi.dwProcessId);
+			TRACE("线程ID:%d\r\n", pi.dwThreadId);
+			strCmd += " 2";
+			BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, wstrDir, &si, &pi);
+			if (bRet) {
+				CloseHandle(pi.hThread);
+				CloseHandle(pi.hProcess);
+				TRACE("进程ID:%d\r\n", pi.dwProcessId);
+				TRACE("线程ID:%d\r\n", pi.dwThreadId);
+				udp_server();//服务器代码
+			}
+		}
+	}
+	else if (argc == 2) {//主客户端
+		udp_client();
+	}
+	else {//从客户端
+		udp_client(false);
+	}
+	//iocp();
 	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
 	//	if (!Init()) return 1;
 	//	OutputDebugString("Current is run as Adminstartor\r\n");
