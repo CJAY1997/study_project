@@ -123,7 +123,7 @@ int CClient::Recv() {
 	if (ret <= 0) return -1;
 	m_used += (size_t)ret;
 	//TODO:解析数据
-	CCJAYTool::Dump((BYTE*)m_buffer.data(), ret);
+	CCJAYTool::Dump((BYTE*)m_buffer.data(), (size_t)ret,"CClient Recv");
 	return 0;
 }
 

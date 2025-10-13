@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #ifdef _DEBUG
-#include <vld.h>      // 必须放最前面,至少在<afxwin.h>之前
+//#include <vld.h>      // 必须放最前面,至少在<afxwin.h>之前
 #endif
 
 #include "targetver.h"

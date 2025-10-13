@@ -2,17 +2,46 @@
 class CCJAYTool
 {
 public:
-	static void Dump(BYTE* pData, size_t nSize) {
+	//static void Dump(BYTE* pData, size_t nSize) {
+	//	OutputDebugStringA("Control Dump Start:\r\n");
+	//	std::string strOut;
+	//	for (size_t i = 0; i < nSize; i++) {
+	//		char buf[8] = "";
+	//		if (i > 0 && i % 16 == 0) strOut += "\n";//每隔16个字符加换行符
+	//		snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);//将pData输出到buffer,按格式化%02X=2位大写十六进制，补零，加空格
+	//		strOut += buf;
+	//	}
+	//	strOut += "\n";
+	//	OutputDebugStringA(strOut.c_str());//Windows API 提供的调试输出函数，用于在 ​调试器​（如 Visual Studio 的“输出窗口”）或 ​调试工具​（如 DebugView）中打印字符串信息
+	//	OutputDebugStringA("Control Dump End!\r\n");
+	//}
+
+	static void Dump(BYTE* pData, size_t nSize, const char* name = nullptr) {
 		OutputDebugStringA("Control Dump Start:\r\n");
-		std::string strOut;
-		for (size_t i = 0; i < nSize; i++) {
-			char buf[8] = "";
-			if (i > 0 && i % 16 == 0) strOut += "\n";//每隔16个字符加换行符
-			snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);//将pData输出到buffer,按格式化%02X=2位大写十六进制，补零，加空格
-			strOut += buf;
+
+		if (name != nullptr) {
+			char nameBuf[256] = "";
+			snprintf(nameBuf, sizeof(nameBuf), "%s:\r\n", name);
+			OutputDebugStringA(nameBuf);
 		}
-		strOut += "\n";
-		OutputDebugStringA(strOut.c_str());//Windows API 提供的调试输出函数，用于在 ​调试器​（如 Visual Studio 的“输出窗口”）或 ​调试工具​（如 DebugView）中打印字符串信息
+
+		// 预分配足够大的缓冲区（每字节需要3字符，每16字节加换行符）
+		const size_t bufferSize = nSize * 3 + (nSize / 16 + 2) * 2;
+		std::vector<char> outputBuffer(bufferSize);
+		char* ptr = outputBuffer.data();
+		size_t pos = 0;
+
+		for (size_t i = 0; i < nSize; i++) {
+			if (i > 0 && i % 16 == 0) {
+				ptr[pos++] = '\n';
+			}
+			pos += snprintf(ptr + pos, bufferSize - pos, "%02X ", pData[i] & 0xFF);
+		}
+
+		ptr[pos++] = '\n';
+		ptr[pos] = '\0'; // 确保以null结尾
+
+		OutputDebugStringA(ptr);
 		OutputDebugStringA("Control Dump End!\r\n");
 	}
 
