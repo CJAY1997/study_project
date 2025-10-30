@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "CServer.h"
 #include "CJAYTool.h"
+#include "CNetWork.h"
 #pragma warning(disable:4407)
 
 template<COperator op>
@@ -137,8 +138,7 @@ int CClient::Send(void* buffer, size_t nSize) {
 	return -1;
 }
 
-int CClient::SendData(std::vector<char>& data)
-{
+int CClient::SendData(std::vector<char>& data) {
 	if (m_vecsend.Size() > 0) {
 		int ret = WSASend(m_sock, SendWSABuffer(), 1, &m_received, m_flags, &m_send->m_overlapped, NULL);
 		if (ret != 0 && (WSAGetLastError() != WSA_IO_PENDING)) {
@@ -149,8 +149,7 @@ int CClient::SendData(std::vector<char>& data)
 	return 0;
 }
 
-CServer::~CServer()
-{
+CServer::~CServer() {
 	if (m_sock != INVALID_SOCKET)
 	{
 		closesocket(m_sock);
@@ -171,7 +170,23 @@ CServer::~CServer()
 	m_sock = INVALID_SOCKET;
 }
 
+void CServer::CreateSocket() {
+	WSADATA WSAData;
+	if (WSAStartup(MAKEWORD(2, 2), &WSAData) != 0) {
+		printf("Failed. Error Code: %d\n", WSAGetLastError());
+		return;
+	}
+	m_sock = WSASocketW(PF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED);//WSA_FLAG_OVERLAPPED:指定套接字支持重叠I/O操作
+	int opt = 1;//SOL_SOCKET:选项所在的层级(SOL_SOCKET 表示套接字层)/SO_REUSEADDR选项名字，表示 允许端口复用（reuse address）opt=1 表示启用该功能
+	setsockopt(m_sock, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
+}
+
+void CServer::BindNewSocket(SOCKET sock) {
+	CreateIoCompletionPort((HANDLE)sock, m_hIOCP, (ULONG_PTR)this, 0);
+}
+
 bool CServer::StartServer() {
+	//1.创建套接字
 	CreateSocket();
 	if (bind(m_sock, (sockaddr*)&m_addr, sizeof(sockaddr_in))==-1) {
 		int err = WSAGetLastError();
@@ -189,6 +204,7 @@ bool CServer::StartServer() {
 		WSACleanup();
 		return false;
 	}
+	//创建IOCP
 	m_hIOCP = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);//1.创建IOCP句柄
 	if (m_hIOCP == NULL) {
 		closesocket(m_sock);
@@ -198,7 +214,7 @@ bool CServer::StartServer() {
 	}
 	// 绑定socket到IOCP
 	CreateIoCompletionPort((HANDLE)m_sock, m_hIOCP, (ULONG_PTR)this, 0);//将IO绑定到IOCP句柄
-	m_pool.Invoke();
+	m_pool.Invoke();//创建所有线程
 	m_pool.DispatchWorker(ThreadWorker(this, (FUNCTYPE)&CServer::threadIocp));
 	if (!NewAccept()) return false;
 	/*m_pool.DispatchWorker(ThreadWorker(this, (FUNCTYPE)&CServer::threadIocp));//可以多次调用增加效率
@@ -210,14 +226,14 @@ bool CServer::NewAccept() {
 	PCLIENT pClient = std::make_shared<CClient>();
 	pClient->SetOverlapped(pClient.get());
 	m_client.emplace(std::make_pair((SOCKET)*pClient, pClient));
-	BOOL bRet = AcceptEx(m_sock,        // 监听套接字
-		*pClient,      // 接受连接的空套接字 (利用了 operator SOCKET())
-		*pClient,      // 输出缓冲区 (利用了 operator PVOID())
-		0,             // 不希望预先接收数据
-		sizeof(sockaddr_in) + 16,// 本地地址缓冲区大小 (正确),满足内部对齐要求​,微软官方规定的、必须遵守的调用约定
-		sizeof(sockaddr) + 16,// 远程地址缓冲区大小 (正确)
-		*pClient, //接收字节数输出(利用了 operator LPDWORD())
-		*pClient);//重叠结构(利用了operator LPOVERLAPPED())
+	BOOL bRet = AcceptEx(m_sock,        // 监听套接字,必须已绑定且处于listen阶段,而且是流式socket(TCP)
+						*pClient,      // 接受连接的空套接字 (利用了 operator SOCKET())
+						*pClient,      // 输出缓冲区 (利用了 operator PVOID())
+						0,             // 不希望预先接收数据
+						sizeof(sockaddr_in) + 16,// 本地地址缓冲区大小 (正确),满足内部对齐要求​,微软官方规定的、必须遵守的调用约定
+						sizeof(sockaddr) + 16,// 远程地址缓冲区大小 (正确)
+						*pClient, //接收字节数输出(利用了 operator LPDWORD())
+						*pClient);//重叠结构(利用了operator LPOVERLAPPED())
 	if(!bRet){
 		int err = WSAGetLastError();
 		TRACE("%d\r\n", err);
@@ -229,22 +245,6 @@ bool CServer::NewAccept() {
 		}
 	}
 	return true;
-}
-
-void CServer::BindNewSocket(SOCKET sock)
-{
-	CreateIoCompletionPort((HANDLE)sock, m_hIOCP, (ULONG_PTR)this, 0);
-}
-
-void CServer::CreateSocket() {
-	WSADATA WSAData;
-	if (WSAStartup(MAKEWORD(2, 2), &WSAData) != 0) {
-		printf("Failed. Error Code: %d\n", WSAGetLastError());
-		return;
-	}
-	m_sock = WSASocketW(PF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED);//WSA_FLAG_OVERLAPPED:指定套接字支持重叠I/O操作
-	int opt = 1;//SOL_SOCKET:选项所在的层级(SOL_SOCKET 表示套接字层)/SO_REUSEADDR选项名字，表示 允许端口复用（reuse address）opt=1 表示启用该功能
-	setsockopt(m_sock, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
 }
 
 const char* CServer::COperatorNames[5] = { "CNone", "CAccept", "CRecv", "CSend", "CError" };

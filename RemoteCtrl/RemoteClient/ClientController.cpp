@@ -57,13 +57,13 @@ void CClientController::threadFunc() {
 			HANDLE hEvent = (HANDLE)msg.lParam;
 			std::map<UINT, MSGFUNC>::iterator it = m_mapFunc.find(pmsg->msg.message);
 			if (it != m_mapFunc.end()) {
-				//查询到则执行对应的消息函数
+				// 查询到则执行对应的消息函数
 				pmsg->result = (this->*(it->second))(msg.message, pmsg->msg.wParam, pmsg->msg.lParam);//加*成员函数指针解引用符号
 			}
 			else {
 				pmsg->result = -1;
 			}
-			SetEvent(hEvent);//通知外面有一个包可以收
+			SetEvent(hEvent);// 通知外面有一个包可以收
 		}
 		else {
 			std::map<UINT, MSGFUNC>::iterator it = m_mapFunc.find(msg.message);

@@ -157,9 +157,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="CJAYTool.h" />
+    <ClInclude Include="CNetWork.h" />
     <ClInclude Include="Command.h" />
     <ClInclude Include="CQueue.h" />
     <ClInclude Include="CServer.h" />
+    <ClInclude Include="CSocket.hpp" />
     <ClInclude Include="CThread.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="LockInfoDialog.h" />
@@ -172,6 +174,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CJAYTool.cpp" />
+    <ClCompile Include="CNetWork.cpp" />
     <ClCompile Include="Command.cpp" />
     <ClCompile Include="CServer.cpp" />
     <ClCompile Include="LockInfoDialog.cpp" />

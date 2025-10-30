@@ -1,6 +1,4 @@
 ﻿// StatusDlg.cpp: 实现文件
-//
-
 #include "pch.h"
 #include "RemoteClient.h"
 #include "StatusDlg.h"

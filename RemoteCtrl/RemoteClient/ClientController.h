@@ -1,11 +1,11 @@
 ﻿#pragma once
+#include "pch.h"
 #include "ClientSocket.h"
 #include "CWatchDialog.h"
 #include "resource.h"
 #include "RemoteClientDlg.h"
 #include "StatusDlg.h"
-#include <map>
-#include "CJAYTool.h"
+#include "CJAYTool.hpp"
 
 #define WM_SEND_PACK (WM_USER+1)//发送包数据
 //#define WM_SEND_DATA (WM_USER+2)//发送数据

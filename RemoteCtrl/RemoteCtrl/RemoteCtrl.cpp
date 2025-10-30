@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "CJAYTool.h"
 #include "CServer.h"
+#include "CServer.cpp"
 
 #define IOCP_LIST_ADD 0
 #define IOCP_LIST_PUSH 1
@@ -41,7 +42,7 @@ typedef struct IocpParam {
 #define INVOKE_PATH _T("C:\\Users\\%s\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\RemoteCtrl.exe"
 
 CWinApp theApp;
-using namespace std;
+//using namespace std;
 //开机启动时,程序的权限是随启动用户的
 //如果两者权限不一致,则会导致程序启动失败
 //开机启动对环境变量有影响,如果依赖dll(动态库),则可能启动失败
@@ -79,6 +80,14 @@ void iocp() {
 	server.StartServer();
 	getchar();
 }
+/*
+* 1 易用性
+*		a 简化参数
+*		b 类型适配(参数适配)
+*		c 流程简化
+* 2 易移植性(高内聚,低耦合)
+*		a 
+*/
 
 void initsock() {
 	WSADATA WSAData;
@@ -91,56 +100,29 @@ void initsock() {
 void clearsock() {
 	WSACleanup();
 }
-void udp_server() {
-	printf("Server: %s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
-	SOCKET sock = socket(PF_INET, SOCK_DGRAM, 0);
-	while (sock == INVALID_SOCKET) {
-		printf("Server: %s(%d):%s Create sock ERROR (%d)!!!\r\n", __FILE__, __LINE__, __FUNCTION__, WSAGetLastError());
-		return;
-	}
-	std::list<sockaddr_in> lstclients{};
-	sockaddr_in server{}, client{};
-	/*memset(&server,0,sizeof(server));
-	memset(&client,0,sizeof(client));*/
-	server.sin_family = AF_INET;
-	server.sin_port = htons(20000);
-	server.sin_addr.s_addr = htonl(INADDR_ANY);
-	if (bind(sock, (sockaddr*)&server, sizeof(server)) == -1) {
-		printf("Server: %s(%d):%s Bind sock ERROR!!!\r\n", __FILE__, __LINE__, __FUNCTION__);
-		closesocket(sock);
-		return;
-	}
-	printf("Server: %s(%d):%s ip:%08X port:%d\r\n", __FILE__, __LINE__, __FUNCTION__, server.sin_addr.s_addr, ntohs(server.sin_port));
-	/*std::string buf;//不推荐
-	buf.resize(1024*256);
-	memset((char*)buf.c_str(), 0, buf.size());*/
-	std::string buf(1024 * 256, '\0');  // 直接初始化为全零
-	int len = sizeof(client);
-	int ret = 0;
-	while (!_kbhit()) {//用来检测键盘是否有按键被按下
-		ret = recvfrom(sock, (char*)buf.c_str(), buf.size(), 0, (sockaddr*)&client, &len);//recvfrom()- 用于UDP,recv()- 用于TCP
-		if (ret > 0) {
-			if (lstclients.empty()) {
-				lstclients.push_back(client);
-				printf("Server receive: %s(%d):%s ip:%08X port:%d\r\n", __FILE__, __LINE__, __FUNCTION__, client.sin_addr.s_addr, ntohs(client.sin_port));
-				ret = sendto(sock, (char*)buf.c_str(), ret, 0, (sockaddr*)&client, len);
-				printf("Server: %s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
-			}
-			//CCJAYTool::Dump((BYTE*)buf.c_str(), ret, "UDP Server Receive");
-			else {
-				memcpy((void*)buf.c_str(), &lstclients.front(), sizeof(lstclients.front()));
-				ret = sendto(sock, (char*)buf.c_str(), sizeof(lstclients.front()), 0, (sockaddr*)&client, len);
+#include "CSocket.hpp"
+#include "CNetWork.h"
 
-			}
-			
-		}
-		else {
-			printf("Server: %s(%d):%s  ERROR (%d)!!! ret = %d\r\n", __FILE__, __LINE__, __FUNCTION__, WSAGetLastError(), ret);
-		}
-		Sleep(1);
-	}
-	closesocket(sock);
+int RecvFromCB(void* arg, const CBuffer& buffer, CSockaddrIn& addr) {
+	CNetServer* server = (CNetServer*)arg;
+	return server->Sendto(addr, buffer);
+}
+
+int SendToCB(void* arg, const CSockaddrIn& addr, int ret) {
+	CServer* server = (CServer*)arg;
+	printf("sendto done! %p\r\n", server);
+	return 0;
+}
+
+void udp_server() {
+	std::list<CSockaddrIn> lstclients{};
 	printf("Server: %s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
+	CServerParameter param("127.0.0.1", 20000, SockType::UDP, nullptr, nullptr, nullptr, RecvFromCB, SendToCB);
+	CNetServer server(param);
+	server.Invoke(&server);
+	printf("Server: %s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
+	(void)getchar();
+	return;
 }
 
 void udp_client(bool ishost = true) {
@@ -157,12 +139,11 @@ void udp_client(bool ishost = true) {
 	}
 	if (ishost) {//主客户端代码
 		printf("host Client: %s(%d):%s\r\n", __FILE__, __LINE__, __FUNCTION__);
-		std::string msg = "helloworld!\r\n";
+		CBuffer msg{ "helloworld!\r\n" };
 		int ret = sendto(sock, msg.c_str(), msg.size(), 0, (sockaddr*)&server, sizeof(server));
 		printf("host Client: %s(%d):%s ret=%d\r\n", __FILE__, __LINE__, __FUNCTION__, ret);
 		if (ret > 0) {
-			msg.resize(1024, '0');          // 扩展到1024，新增部分用'0'填充
-			std::fill(msg.begin(), msg.end(), '0');  // 确保所有字符都是'0'
+
 			ret = recvfrom(sock, (char*)msg.c_str(), msg.size(), 0, (sockaddr*)&server, &len);
 			printf("host Client: %s(%d):%s  ERROR (%d)!!! ret = %d\r\n", __FILE__, __LINE__, __FUNCTION__, WSAGetLastError(), ret);
 			if (ret > 0) {
@@ -197,7 +178,7 @@ void udp_client(bool ishost = true) {
 				printf("Client: %s(%d):%s msg size: %d\r\n", __FILE__, __LINE__, __FUNCTION__, msg.size());
 				printf("从客户端信息: %s(%d):%s ip:%08X port:%d\r\n", __FILE__, __LINE__, __FUNCTION__, paddr->sin_addr.s_addr, ntohs(paddr->sin_port));
 				msg = "hello,i am client\r\n";
-				ret = sendto(sock, (char*)msg.c_str(),msg.size(),0,(sockaddr*)paddr,sizeof(sockaddr_in));
+				ret = sendto(sock, (char*)msg.c_str(), msg.size(), 0, (sockaddr*)paddr, sizeof(sockaddr_in));
 				printf("从客户端发送结果: %s(%d):%s  ERROR (%d)!!! ret = %d\r\n", __FILE__, __LINE__, __FUNCTION__, WSAGetLastError(), ret);
 			}
 		}
@@ -208,43 +189,44 @@ void udp_client(bool ishost = true) {
 //int wmain(int argc, TCHAR* argv[]);
 //int _tmain(int argc, TCHAR* argv[]);//字符集自动切换
 int main(int argc, char* argv[]) {
-	if (!CCJAYTool::Init()) return 1;
-	initsock();
+	//UDP
+	//if (!CCJAYTool::Init()) return 1;
+	//initsock();
 
-	if (argc == 1) {
-		char wstrDir[MAX_PATH]{};
-		GetCurrentDirectory(MAX_PATH, wstrDir);
-		STARTUPINFO si{};
-		PROCESS_INFORMATION pi{};
-		string strCmd = argv[0];
-		strCmd += " 1";
-		//BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, wstrDir, &si, &pi);//CREATE_NEW_CONSOLE:使用 CREATE_NEW_CONSOLE 创建新的控制台窗口，适合需要用户交互的情况。使用 0 共享当前控制台，适合不需要用户交互的情况。
-		BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, 0, NULL, wstrDir, &si, &pi);
-		if (bRet) {
-			CloseHandle(pi.hThread);
-			CloseHandle(pi.hProcess);
-			TRACE("进程ID:%d\r\n", pi.dwProcessId);
-			TRACE("线程ID:%d\r\n", pi.dwThreadId);
-			strCmd += " 2";
-			BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, 0, NULL, wstrDir, &si, &pi);
-			if (bRet) {
-				CloseHandle(pi.hThread);
-				CloseHandle(pi.hProcess);
-				TRACE("进程ID:%d\r\n", pi.dwProcessId);
-				TRACE("线程ID:%d\r\n", pi.dwThreadId);
-				udp_server();//服务器代码
-			}
-		}
-	}
-	else if (argc == 2) {//主客户端
-		udp_client();
-	}
-	else {//从客户端
-		udp_client(false);
-	}
-	clearsock();
+	//if (argc == 1) {
+	//	char wstrDir[MAX_PATH]{};
+	//	GetCurrentDirectory(MAX_PATH, wstrDir);
+	//	STARTUPINFO si{};
+	//	PROCESS_INFORMATION pi{};
+	//	std::string strCmd = argv[0];
+	//	strCmd += " 1";
+	//	//BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, wstrDir, &si, &pi);//CREATE_NEW_CONSOLE:使用 CREATE_NEW_CONSOLE 创建新的控制台窗口，适合需要用户交互的情况。使用 0 共享当前控制台，适合不需要用户交互的情况。
+	//	BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, 0, NULL, wstrDir, &si, &pi);
+	//	if (bRet) {
+	//		CloseHandle(pi.hThread);
+	//		CloseHandle(pi.hProcess);
+	//		TRACE("进程ID:%d\r\n", pi.dwProcessId);
+	//		TRACE("线程ID:%d\r\n", pi.dwThreadId);
+	//		strCmd += " 2";
+	//		BOOL bRet = CreateProcess(NULL, (LPSTR)strCmd.c_str(), NULL, NULL, FALSE, 0, NULL, wstrDir, &si, &pi);
+	//		if (bRet) {
+	//			CloseHandle(pi.hThread);
+	//			CloseHandle(pi.hProcess);
+	//			TRACE("进程ID:%d\r\n", pi.dwProcessId);
+	//			TRACE("线程ID:%d\r\n", pi.dwThreadId);
+	//			udp_server();//服务器代码
+	//		}
+	//	}
+	//}
+	//else if (argc == 2) {//主客户端
+	//	udp_client();
+	//}
+	//else {//从客户端
+	//	udp_client(false);
+	//}
+	//clearsock();
 
-	//iocp();
+	iocp();
 	//if (CCJAYTool::IsAdmin()) {//如果是管理员,直接运行
 	//	if (!Init()) return 1;
 	//	OutputDebugString("Current is run as Adminstartor\r\n");
@@ -287,3 +269,16 @@ int main(int argc, char* argv[]) {
 //		memset(&m_buffer, 0, sizeof(OVERLAPPED));
 //	}
 //};
+
+/*
+1.思路:做或者实现一个需求的过程
+	确定需求(阶段性的)、选定技术方案、从框架开发到细节实现（从顶到底）、编译问题
+	内存泄漏（线程结束、exit函数）、bug排查与功能调试（日志、断点、线程、调用堆栈、内存、监视、局部变量、自动变量）、
+	压力测试（额外写代码的）、功能上线
+2、设计：易用性、移植性（可易用性）、安全性（线程安全、异常处理、资源处理）、稳定性（鲁棒性）、可扩展性
+	有度、有条件的（可读性、效率、易用性）
+	
+
+
+
+*/

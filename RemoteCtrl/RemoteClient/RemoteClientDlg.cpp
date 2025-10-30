@@ -1,9 +1,6 @@
-﻿
-// RemoteClientDlg.cpp: 实现文件
+﻿// RemoteClientDlg.cpp: 实现文件
 //
-
 #include "pch.h"
-#include "framework.h"
 #include "RemoteClient.h"
 #include "RemoteClientDlg.h"
 #include "afxdialogex.h"
@@ -45,7 +42,6 @@ BEGIN_MESSAGE_MAP(CAboutDlg, CDialogEx)
 END_MESSAGE_MAP()
 
 // CRemoteClientDlg 对话框
-
 CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	: CDialogEx(IDD_REMOTECLIENT_DIALOG, pParent)
 	, m_server_address(0)
@@ -105,7 +101,7 @@ void CRemoteClientDlg::DealCommand(WORD nCmd, const std::string& strData, LPARAM
 		break;
 	}
 }
-
+//初始化UI数据
 void CRemoteClientDlg::InitUIData() {
 	// 设置此对话框的图标。  当应用程序主窗口不是对话框时，框架将自动
 	//  执行此操作
@@ -124,7 +120,6 @@ void CRemoteClientDlg::InitUIData() {
 }
 
 // CRemoteClientDlg 消息处理程序
-
 BOOL CRemoteClientDlg::OnInitDialog() {
 	CDialogEx::OnInitDialog();
 	// 将“关于...”菜单项添加到系统菜单中。

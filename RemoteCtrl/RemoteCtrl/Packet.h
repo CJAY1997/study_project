@@ -1,6 +1,5 @@
 #pragma once
 #include "pch.h"
-#include "framework.h"
 //#define BUFFER_SIZE 4096
 constexpr int BUFFER_SIZE = 2048000;
 
@@ -45,8 +44,9 @@ public:
 				break;
 			}//---------------------FEFF-------------------------
 		}
+		//一个包至少nSize个字节
 		if (i + 4 + 2 + 2 > nSize) {//包数据可能不全,或者包头未能全部接收到
-			nSize = 0;//?
+			nSize = 0;
 			return;
 		}
 		nLength = *(DWORD*)(pData + i); i += 4;
@@ -80,7 +80,7 @@ public:
 			strData = other.strData;
 			sSum = other.sSum;
 		}
-		return*this;
+		return *this;
 	}
 
 	int Size() { return nLength + 6; }//包数据的大小

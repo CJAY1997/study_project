@@ -210,8 +210,7 @@ protected:
 };
 
 template<typename T>
-class CSendQueue :public CQueue<T>, public ThreadFuncBase
-{
+class CSendQueue :public CQueue<T>, public ThreadFuncBase {
 public:
 	using CCALLBACK = int (ThreadFuncBase::*)(T& data);
 	CSendQueue(ThreadFuncBase* obj, CCALLBACK callback) : CQueue<T>(), m_base(obj), m_callback(callback) {

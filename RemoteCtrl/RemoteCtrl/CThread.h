@@ -41,8 +41,7 @@ private:
 
 class CThread {
 public:
-	CThread() : m_hThread(NULL), m_bStatus(false) {
-	}
+	CThread() : m_hThread(NULL), m_bStatus(false) {}
 
 	virtual ~CThread() {
 		StopThread();
@@ -193,13 +192,14 @@ private:
 
 class CThreadPool {
 public:
+	CThreadPool() = delete;
+	// 创建N个线程,只初始化线程,并没有创建
 	CThreadPool(size_t size) {
 		m_threads.resize(size);
 		for (size_t i = 0; i < size; ++i) {
 			m_threads[i] = new CThread();
 		}
 	}
-	CThreadPool() {}
 	~CThreadPool() {
 		StopThreadPool();
 		for (size_t i = 0; i < m_threads.size(); ++i) {
@@ -208,10 +208,11 @@ public:
 		}
 		m_threads.clear();
 	}
-
+	//创建所有线程
 	bool Invoke() {
 		bool ret = true;
 		for (size_t i = 0; i < m_threads.size(); i++) {
+			//判断线程是否创建成功
 			if (m_threads[i]->Start() == false) {
 				ret = false;
 				break;

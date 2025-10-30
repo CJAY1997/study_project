@@ -42,7 +42,7 @@ public:
 
 protected:
 	bool InitSocket(short port) {
-		if (m_sock == -1)return false;
+		if (m_sock == -1) return false;
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
@@ -123,7 +123,7 @@ private:
 	SOCKET m_client;
 	SOCKET m_sock;
 	CPacket m_packet;
-	CServerSocket& operator=(const CServerSocket& ss) {}
+	CServerSocket& operator=(const CServerSocket& ss) { }
 	CServerSocket(const CServerSocket& ss) {
 		m_sock = ss.m_sock;
 		m_client = ss.m_client;

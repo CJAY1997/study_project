@@ -1,12 +1,6 @@
 #pragma once
 #include "pch.h"
-#include "framework.h"
-#include <string>
-#include <vector>
-#include <map>
-#include <list>
-#include <mutex>
-#include "CJAYTool.h"
+#include "CJAYTool.hpp"
 #define WM_SEND_PACK (WM_USER+1) //发送包数据
 #define WM_SEND_PACK_ACK (WM_USER+2) //发送包数据应答
 //#define BUFFER_SIZE 2048000

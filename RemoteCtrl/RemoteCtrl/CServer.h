@@ -35,7 +35,8 @@ typedef RecvOverlapped<CRecv> RECVOVERLAPPED;
 template<COperator op>class SendOverlapped;
 typedef SendOverlapped<CSend> SENDOVERLAPPED;
 template<COperator op>class ErrorOverlapped;
-typedef ErrorOverlapped<CError> ERROROVERLAPPED;
+using ERROROVERLAPPED = ErrorOverlapped<CError>;
+//typedef ErrorOverlapped<CError> ERROROVERLAPPED;
 
 class CClient :public ThreadFuncBase {
 public:
@@ -56,14 +57,17 @@ public:
 	operator SOCKET() {//CClient转换成SOCKET
 		return m_sock;
 	}
+
 	operator PVOID() {//CClient转换成PVOID
 		return &m_buffer[0];
 	}
-	operator LPOVERLAPPED(); //CClient转换成LPOVERLAPPED
-
+	
 	operator LPDWORD() {
 		return &m_received;
 	}
+
+	operator LPOVERLAPPED(); //CClient转换成LPOVERLAPPED
+
 	LPWSABUF RecvWSABuffer();
 	LPWSAOVERLAPPED RecvOverlapped();
 	LPWSABUF SendWSABuffer();
@@ -75,6 +79,7 @@ public:
 	int Recv();
 	int Send(void* buffer, size_t nSize);//只负责投递到一个队列中
 	int SendData(std::vector<char>& data);
+
 private:
 	SOCKET m_sock;
 	DWORD m_received;
@@ -135,9 +140,9 @@ public:
 		m_hIOCP = INVALID_HANDLE_VALUE;
 		m_sock = INVALID_SOCKET;
 		m_addr.sin_family = AF_INET;
-		//addr.sin_addr.s_addr = inet_addr(ip.c_str());//老版本可能warning
-		InetPtonA(AF_INET, ip.c_str(), &m_addr.sin_addr);//新版本
 		m_addr.sin_port = htons(port);
+		m_addr.sin_addr.s_addr = inet_addr(ip.c_str());//老版本可能warning INADDR_ANY
+		//InetPtonA(AF_INET, ip.c_str(), &m_addr.sin_addr);//新版本
 		
 	}
 	~CServer();

@@ -1,9 +1,5 @@
-﻿
-// RemoteClient.cpp: 定义应用程序的类行为。
-//
-
+﻿// RemoteClient.cpp: 定义应用程序的类行为。
 #include "pch.h"
-#include "framework.h"
 #include "RemoteClient.h"
 #include "ClientController.h"
 

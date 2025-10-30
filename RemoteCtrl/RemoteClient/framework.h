@@ -28,10 +28,11 @@
 
 #include <afxcontrolbars.h>     // MFC 支持功能区和控制条
 
-
-
-
-
+#include <string>
+#include <vector>
+#include <map>
+#include <list>
+#include <mutex>
 
 
 
